@@ -100,6 +100,144 @@ Messdienerleitung
 4. Ihre Rechte
 Sie haben jederzeit das Recht auf unentgeltliche Auskunft über Herkunft, Empfänger und Zweck Ihrer gespeicherten personenbezogenen Daten sowie ein Recht auf Berichtigung oder Löschung dieser Daten.`;
 
+        // ==========================================
+        // 1B. FESTTAGSUMFRAGEN: VORLAGEN & HELFER
+        // ==========================================
+        const SCHNELL_AUFGABEN = [
+            "Kreuz", "Flambeau", "Weihrauchfass", "Schiffchen", "Gabenbereitung",
+            "Kollekte", "Klapper", "Osterbildchen", "Osterkerze tragen", "Wachsstecker",
+            "Kerzen anzünden", "Klingeln", "Fahne (Grün)", "Fahne (Gelb)", "Fahne (Rot)",
+            "Kinderfahne", "Laternen", "Normaler Dienst"
+        ];
+
+        const createFesttagVorlage = (typ) => {
+            const jahr = new Date().getFullYear();
+            if (typ === 'ostern') {
+                return {
+                    id: crypto.randomUUID(),
+                    titel: `Ostern ${jahr}`,
+                    beschreibung: "Bitte gebt an, an welchen Ostergottesdiensten ihr dienen könnt und welche Aufgaben ihr gerne übernehmen würdet. Dies ist noch keine feste Einteilung – der endgültige Plan folgt danach!",
+                    aktiv: true,
+                    erstelltAm: new Date().toISOString(),
+                    gottesdienste: [
+                        { id: crypto.randomUUID(), anlass: "Gründonnerstag", datum: "", wochentag: "Donnerstag", uhrzeit: "20.00", bedarf: 4, hinweis: "Mit Klappern statt Glocken", aufgaben: ["Klapper", "Gabenbereitung", "Flambeau"] },
+                        { id: crypto.randomUUID(), anlass: "Karfreitag", datum: "", wochentag: "Freitag", uhrzeit: "15.00", bedarf: 4, hinweis: "Karfreitagsliturgie mit Kreuzverehrung", aufgaben: ["Klapper", "Kollekte", "Flambeau Seitenaltar + Anbetung"] },
+                        { id: crypto.randomUUID(), anlass: "Osternacht", datum: "", wochentag: "Sonntag", uhrzeit: "06.00", bedarf: 6, hinweis: "Frühgottesdienst mit Osterfeuer & Osterkerze", aufgaben: ["Weihrauchfass", "Schiffchen", "Osterbildchen", "Flambeau", "Kollekte", "Gabenbereitung", "Wachsstecker", "Osterkerze tragen", "Kreuz (Auszug)"] },
+                        { id: crypto.randomUUID(), anlass: "Ostersonntag", datum: "", wochentag: "Sonntag", uhrzeit: "09.00", bedarf: 6, hinweis: "Hochamt am Ostersonntag", aufgaben: ["Weihrauchfass", "Schiffchen", "Osterbildchen", "Flambeau", "Kollekte", "Gabenbereitung", "Kreuz"] },
+                        { id: crypto.randomUUID(), anlass: "Ostermontag", datum: "", wochentag: "Montag", uhrzeit: "10.30", bedarf: 8, hinweis: "Festgottesdienst am Ostermontag", aufgaben: ["Weihrauchfass", "Schiffchen", "Gabenbereitung", "Osterbildchen", "Kollekte", "Flambeau", "Kreuz"] }
+                    ],
+                    plan: {}
+                };
+            }
+            if (typ === 'weihnachten') {
+                return {
+                    id: crypto.randomUUID(),
+                    titel: `Weihnachten & Jahreswechsel ${jahr}`,
+                    beschreibung: "Für die Weihnachtstage, Silvester und Neujahr planen wir ohne feste Gruppen. Bitte tragt ein, wann ihr Zeit habt und welche Aufgaben euch Spaß machen. Keine feste Buchung!",
+                    aktiv: true,
+                    erstelltAm: new Date().toISOString(),
+                    gottesdienste: [
+                        { id: crypto.randomUUID(), anlass: "Christmette", datum: `24.12.${jahr}`, wochentag: "Donnerstag", uhrzeit: "17.00", bedarf: 8, hinweis: "Großer Einzug, kleiner Auszug", aufgaben: ["Kreuz (Großer Einzug)", "Flambeau", "Weihrauchfass", "Schiffchen", "Gabenbereitung", "Kollekte", "Normaler Dienst"] },
+                        { id: crypto.randomUUID(), anlass: "1. Weihnachtsfeiertag", datum: `25.12.${jahr}`, wochentag: "Freitag", uhrzeit: "09.00", bedarf: 8, hinweis: "Großer Einzug & großer Auszug", aufgaben: ["Kreuz (Großer Einzug & Auszug)", "Flambeau", "Weihrauchfass", "Schiffchen", "Gabenbereitung", "Kollekte", "Normaler Dienst"] },
+                        { id: crypto.randomUUID(), anlass: "2. Weihnachtsfeiertag", datum: `26.12.${jahr}`, wochentag: "Samstag", uhrzeit: "10.30", bedarf: 8, hinweis: "Großer Einzug & großer Auszug", aufgaben: ["Kreuz (Großer Einzug & Auszug)", "Flambeau", "Weihrauchfass", "Schiffchen", "Gabenbereitung", "Kollekte", "Normaler Dienst"] },
+                        { id: crypto.randomUUID(), anlass: "Silvester", datum: `31.12.${jahr}`, wochentag: "Donnerstag", uhrzeit: "17.00", bedarf: 6, hinweis: "Mit Aussetzung & Kerzen für Verstorbene", aufgaben: ["Kerzen anzünden (Verstorbene)", "Weihrauchfass", "Schiffchen", "Klingeln (Aussetzung)", "Gabenbereitung", "Normaler Dienst"] },
+                        { id: crypto.randomUUID(), anlass: "Neujahr", datum: `01.01.${jahr + 1}`, wochentag: "Freitag", uhrzeit: "10.30", bedarf: 6, hinweis: "Großer Einzug, kleiner Auszug", aufgaben: ["Kreuz (Großer Einzug)", "Flambeau", "Weihrauchfass", "Schiffchen", "Gabenbereitung", "Normaler Dienst"] }
+                    ],
+                    plan: {}
+                };
+            }
+            if (typ === 'prozession') {
+                return {
+                    id: crypto.randomUUID(),
+                    titel: `Fronleichnam / Prozession ${jahr}`,
+                    beschreibung: "Für unsere Prozession brauchen wir viele Hände! Gebt gerne an, ob ihr dabei sein könnt und welche Aufgabe ihr am liebsten übernehmen würdet.",
+                    aktiv: true,
+                    erstelltAm: new Date().toISOString(),
+                    gottesdienste: [
+                        { id: crypto.randomUUID(), anlass: "Fronleichnamsprozession", datum: "", wochentag: "Donnerstag", uhrzeit: "09.00", bedarf: 14, hinweis: "Hl. Messe mit anschließender Prozession", aufgaben: ["Kreuz", "Fahne (Grün)", "Fahne (Gelb)", "Fahne (Rot)", "Kinderfahne", "Flambeau", "Gabenbereitung", "Weihrauchfass", "Schiffchen", "Kollekte", "Laternen"] }
+                    ],
+                    plan: {}
+                };
+            }
+            return {
+                id: crypto.randomUUID(),
+                titel: `Neue Festtagsumfrage`,
+                beschreibung: "Bitte gebt an, an welchen Gottesdiensten ihr dienen könnt. Dies ist keine feste Buchung, sondern hilft uns bei einer fairen Einteilung.",
+                aktiv: true,
+                erstelltAm: new Date().toISOString(),
+                gottesdienste: [
+                    { id: crypto.randomUUID(), anlass: "Festgottesdienst", datum: "", wochentag: "Sonntag", uhrzeit: "09.30", bedarf: 6, hinweis: "", aufgaben: ["Kreuz", "Flambeau", "Weihrauchfass", "Schiffchen", "Gabenbereitung", "Kollekte", "Normaler Dienst"] }
+                ],
+                plan: {}
+            };
+        };
+
+        // Deterministischer, Firestore-sicherer Feldname (Hex-kodiert -> niemals ungültige Zeichen oder Kollisionen)
+        const toSafeFieldKey = (prefix, rawStr) => {
+            const bytes = new TextEncoder().encode((rawStr || "").trim().toLowerCase());
+            let hex = "";
+            for (let i = 0; i < bytes.length; i++) {
+                hex += bytes[i].toString(16).padStart(2, '0');
+            }
+            return `${prefix}_${hex}`;
+        };
+
+        // Ampelsystem für Eltern (zeigt bewusst KEINE genauen Zahlen!)
+        const getAmpelStatus = (gdId, bedarf, antwortenListe, excludeName = null) => {
+            const target = Math.max(1, parseInt(bedarf, 10) || 4);
+            let score = 0;
+            (antwortenListe || []).forEach(ant => {
+                if (excludeName && (ant.name || "").toLowerCase() === excludeName.toLowerCase()) return;
+                const entry = ant.eintraege?.[gdId];
+                if (!entry) return;
+                if (entry.status === 'ja') score += 1;
+                else if (entry.status === 'evtl') score += 0.5;
+            });
+            const ratio = score / target;
+            if (ratio >= 1.0) {
+                return {
+                    farbe: 'green',
+                    dot: 'bg-emerald-500',
+                    bg: 'bg-emerald-50 border-emerald-200 text-emerald-800',
+                    label: 'Bereits einige Interessenten',
+                    sub: 'Du kannst dich trotzdem sehr gerne eintragen!'
+                };
+            }
+            if (ratio >= 0.5) {
+                return {
+                    farbe: 'yellow',
+                    dot: 'bg-amber-400',
+                    bg: 'bg-amber-50 border-amber-200 text-amber-800',
+                    label: 'Es fehlen noch ein paar Messdiener',
+                    sub: 'Deine Unterstützung wäre hier super!'
+                };
+            }
+            return {
+                farbe: 'red',
+                dot: 'bg-red-500',
+                bg: 'bg-red-50 border-red-200 text-red-800',
+                label: 'Es fehlen noch viele Messdiener',
+                sub: 'Hier wird besonders dringend Hilfe gebraucht!'
+            };
+        };
+
+        const isoToGermanDate = (isoStr) => {
+            if (!isoStr) return { datum: "", wochentag: "" };
+            const p = isoStr.split('-');
+            if (p.length !== 3) return { datum: isoStr, wochentag: "" };
+            const d = new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10));
+            const days = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+            return { datum: `${p[2]}.${p[1]}.${p[0]}`, wochentag: days[d.getDay()] || "" };
+        };
+
+        const germanToIsoDate = (deStr) => {
+            if (!deStr) return "";
+            const p = deStr.match(/\d+/g);
+            if (!p || p.length < 3) return "";
+            const yyyy = p[2].length === 2 ? `20${p[2]}` : p[2];
+            return `${yyyy}-${p[1].padStart(2, '0')}-${p[0].padStart(2, '0')}`;
+        };
+
         function useAppStorage(key, initialValue) {
             const [state, setState] = useState(() => { 
                 try { 
@@ -373,6 +511,7 @@ Sie haben jederzeit das Recht auf unentgeltliche Auskunft über Herkunft, Empfä
         function ViewModelProvider({ children }) {
             const [route, setRoute] = useState('landing'); 
             const [previousRoute, setPreviousRoute] = useState('landing');
+            const [activeUmfrageId, setActiveUmfrageId] = useState(null);
             const [activeTab, setActiveTab] = useState(window.innerWidth < 768 ? 'menu' : 'planer'); 
             const [isAppLoading, setIsAppLoading] = useState(true);
             const [cloudLoaded, setCloudLoaded] = useState(false);
@@ -445,6 +584,11 @@ Sie haben jederzeit das Recht auf unentgeltliche Auskunft über Herkunft, Empfä
                 if (keyFromUrl && keyFromUrl.trim().length > 10) {
                     setFirebaseApiKey(keyFromUrl.trim());
                 }
+                const umfrageFromUrl = urlParams.get('umfrage');
+                if (umfrageFromUrl && umfrageFromUrl.trim().length > 0) {
+                    setActiveUmfrageId(umfrageFromUrl.trim());
+                    setRoute('festtags_umfrage');
+                }
             }, []);
 
             const effectiveApiKey = (firebaseApiKey || DEFAULT_FIREBASE_WEB_API_KEY || "").trim();
@@ -460,6 +604,80 @@ Sie haben jederzeit das Recht auf unentgeltliche Auskunft über Herkunft, Empfä
                 if (!res.ok) throw new Error(`Cloud-Abruf fehlgeschlagen (${res.status})`);
                 const data = await res.json();
                 return data.fields || {};
+            };
+
+            // Atomares Patching genau EINES Feldes via updateMask.fieldPaths (0% Race-Condition-Risiko!)
+            const patchDocField = async (docName, fieldKey, valueObj) => {
+                const effectiveProjectId = (firebaseProjectId || DEFAULT_FIREBASE_PROJECT_ID).trim();
+                if (!effectiveProjectId) return false;
+                try {
+                    const url = `${getFbUrl(docName)}?updateMask.fieldPaths=${encodeURIComponent(fieldKey)}`;
+                    const res = await fetch(url, {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            fields: {
+                                [fieldKey]: { stringValue: JSON.stringify(valueObj) }
+                            }
+                        })
+                    });
+                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                    return true;
+                } catch (e) {
+                    console.error(`Atomares Speichern fehlgeschlagen (${docName}.${fieldKey}):`, e);
+                    return false;
+                }
+            };
+
+            // Atomares Löschen genau EINES Feldes via updateMask.fieldPaths mit leerem fields-Objekt
+            const deleteDocField = async (docName, fieldKey) => {
+                const effectiveProjectId = (firebaseProjectId || DEFAULT_FIREBASE_PROJECT_ID).trim();
+                if (!effectiveProjectId) return false;
+                try {
+                    const url = `${getFbUrl(docName)}?updateMask.fieldPaths=${encodeURIComponent(fieldKey)}`;
+                    const res = await fetch(url, {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ fields: {} })
+                    });
+                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                    return true;
+                } catch (e) {
+                    console.error(`Atomares Löschen fehlgeschlagen (${docName}.${fieldKey}):`, e);
+                    return false;
+                }
+            };
+
+            // Live-Abruf aller Festtagsumfragen aus dem isolierten Firestore-Dokument
+            const fetchFesttagsUmfragen = async () => {
+                const fields = await fetchRawDocFields('festtagsUmfragen');
+                const list = [];
+                for (const [k, v] of Object.entries(fields)) {
+                    if (k.startsWith('u_') && v?.stringValue) {
+                        try {
+                            const parsed = JSON.parse(v.stringValue);
+                            if (parsed && parsed.id) list.push(parsed);
+                        } catch (e) {}
+                    }
+                }
+                return list.sort((a, b) => new Date(b.erstelltAm || 0) - new Date(a.erstelltAm || 0));
+            };
+
+            // Live-Abruf aller Antworten aus dem isolierten Firestore-Dokument (optional gefiltert nach umfrageId)
+            const fetchFesttagsAntworten = async (umfrageId = null) => {
+                const fields = await fetchRawDocFields('festtagsAntworten');
+                const list = [];
+                for (const [k, v] of Object.entries(fields)) {
+                    if (k.startsWith('r_') && v?.stringValue) {
+                        try {
+                            const parsed = JSON.parse(v.stringValue);
+                            if (parsed && (!umfrageId || parsed.umfrageId === umfrageId)) {
+                                list.push({ ...parsed, _fieldKey: k });
+                            }
+                        } catch (e) {}
+                    }
+                }
+                return list.sort((a, b) => new Date(b.aktualisiertAm || 0) - new Date(a.aktualisiertAm || 0));
             };
 
             const fetchAllData = async () => {
@@ -575,8 +793,7 @@ Sie haben jederzeit das Recht auf unentgeltliche Auskunft über Herkunft, Empfä
             // 3. Der Nutzer als Admin eingeloggt ist (isAdminAuthenticated === true)
             // 4. Sich der Nutzer aktiv im Admin-Bereich befindet (route === 'admin')
             // 5. Die Änderung NICHT gerade erst durch das Laden aus der Cloud kam (!isSyncingFromCloudRef.current)
-            // WICHTIG: 'urlaubsAbwesenheiten' hat KEINEN blinden Hintergrund-Timer mehr,
-            // sondern wird ausschließlich explizit (Fetch-Before-Write) gespeichert!
+            // WICHTIG: 'urlaubsAbwesenheiten', 'festtagsUmfragen' & 'festtagsAntworten' haben KEINEN blinden Hintergrund-Timer!
             // =========================================================================
             const canAutoSyncAdmin = !isAppLoading && cloudLoaded && isAdminAuthenticated && route === 'admin';
             const prevCanAutoSyncAdminRef = useRef(false);
@@ -676,7 +893,7 @@ Sie haben jederzeit das Recht auf unentgeltliche Auskunft über Herkunft, Empfä
             };
 
             const value = {
-                route, setRoute, previousRoute, navigateToLegal, activeTab, setActiveTab, isAppLoading, cloudLoaded, laedt, setLaedt, ladeStatusText, setLadeStatusText, fehlerMeldung, setFehlerMeldung, appState, setAppState,
+                route, setRoute, previousRoute, navigateToLegal, activeUmfrageId, setActiveUmfrageId, activeTab, setActiveTab, isAppLoading, cloudLoaded, laedt, setLaedt, ladeStatusText, setLadeStatusText, fehlerMeldung, setFehlerMeldung, appState, setAppState,
                 apiKey, setApiKey, firebaseProjectId, setFirebaseProjectId, firebaseApiKey, setFirebaseApiKey, effectiveApiKey,
                 adminToken, setAdminToken, pfarrbueroToken, setPfarrbueroToken, isAdminAuthenticated, isPfarrbueroAuthenticated, logoutAdmin, logoutPfarrbuero,
                 geminiModel, setGeminiModel, planGeneriertBis, setPlanGeneriertBis, 
@@ -685,7 +902,8 @@ Sie haben jederzeit das Recht auf unentgeltliche Auskunft über Herkunft, Empfä
                 gruppen, setGruppen, neueMessdiener, setNeueMessdiener, statistik, setStatistik, dienste, setDienste,
                 vormerkungen, setVormerkungen, regelmaessigeAbwesenheiten, setRegelmaessigeAbwesenheiten,
                 abwesenheiten, setAbwesenheiten, notizen, setNotizen, events, setEvents, prozessionen, setProzessionen,
-                pdfFile, setPdfFile, alleMinis, syncDoc, fetchAllData, fetchRawDocFields, syncStatistikToFirebase,
+                pdfFile, setPdfFile, alleMinis, syncDoc, fetchAllData, fetchRawDocFields, patchDocField, deleteDocField,
+                fetchFesttagsUmfragen, fetchFesttagsAntworten, syncStatistikToFirebase,
                 parseDateStr, normalizeTime, showConfirm, showToast, keyModalOpen, setKeyModalOpen
             };
             return (
@@ -836,7 +1054,6 @@ Sie haben jederzeit das Recht auf unentgeltliche Auskunft über Herkunft, Empfä
                     }
 
                     if (res.ok && res.data?.idToken) {
-                        // Vor dem Betreten des Admin-Bereichs noch einmal frisch die Cloud-Daten synchronisieren
                         await vm.fetchAllData();
                         vm.setAdminToken(res.data.idToken);
                         vm.setRoute('admin');
@@ -1052,6 +1269,481 @@ Sie haben jederzeit das Recht auf unentgeltliche Auskunft über Herkunft, Empfä
             );
         }
 
+        // ==========================================
+        // 2. ÖFFENTLICHES FESTTAGSUMFRAGE-PORTAL (ELTERN & MESSDIENER)
+        // ==========================================
+        function FesttagsUmfragePortal() {
+            const vm = useViewModel();
+            const [loading, setLoading] = useState(true);
+            const [umfrage, setUmfrage] = useState(null);
+            const [alleAntworten, setAlleAntworten] = useState([]);
+            const [step, setStep] = useState(0); // 0 = Name, 1..N = Gottesdienste, N+1 = Zusammenfassung, N+2 = Danke
+            const [name, setName] = useState("");
+            const [eintraege, setEintraege] = useState({});
+            const [kommentar, setKommentar] = useState("");
+            const [hatBereitsGeantwortet, setHatBereitsGeantwortet] = useState(false);
+            const [isSaving, setIsSaving] = useState(false);
+
+            useEffect(() => {
+                let active = true;
+                (async () => {
+                    setLoading(true);
+                    try {
+                        const [umfragen, antworten] = await Promise.all([
+                            vm.fetchFesttagsUmfragen(),
+                            vm.fetchFesttagsAntworten(vm.activeUmfrageId)
+                        ]);
+                        if (!active) return;
+                        const found = umfragen.find(u => u.id === vm.activeUmfrageId);
+                        setUmfrage(found || null);
+                        setAlleAntworten(antworten || []);
+                    } catch (e) {
+                        if (active) vm.showToast("Fehler beim Laden der Umfrage.", "error");
+                    } finally {
+                        if (active) setLoading(false);
+                    }
+                })();
+                return () => { active = false; };
+            }, [vm.activeUmfrageId]);
+
+            const exitPortal = () => {
+                // URL-Parameter bereinigen, falls der Nutzer zurück zur App möchte
+                try {
+                    const cleanUrl = window.location.origin + window.location.pathname;
+                    window.history.replaceState({}, document.title, cleanUrl);
+                } catch (e) {}
+                vm.setActiveUmfrageId(null);
+                if (vm.isAdminAuthenticated && vm.previousRoute === 'admin') {
+                    vm.setRoute('admin');
+                } else {
+                    vm.setRoute('landing');
+                }
+            };
+
+            const handleNameWeiter = () => {
+                const cleanName = name.trim();
+                if (!vm.alleMinis.includes(cleanName)) {
+                    vm.showToast("Name nicht in der Datenbank gefunden! Bitte wähle deinen Namen aus der Liste.", "error");
+                    return;
+                }
+                // Prüfen, ob dieser Messdiener bereits geantwortet hat -> Daten vorausfüllen
+                const existing = alleAntworten.find(a => (a.name || "").toLowerCase() === cleanName.toLowerCase());
+                if (existing) {
+                    setEintraege(existing.eintraege || {});
+                    setKommentar(existing.kommentar || "");
+                    setHatBereitsGeantwortet(true);
+                } else {
+                    setEintraege({});
+                    setKommentar("");
+                    setHatBereitsGeantwortet(false);
+                }
+                setStep(1);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            };
+
+            const setGdStatus = (gdId, status) => {
+                setEintraege(prev => {
+                    const current = prev[gdId] || { status: '', aufgaben: [] };
+                    return {
+                        ...prev,
+                        [gdId]: {
+                            status,
+                            aufgaben: status === 'nein' ? [] : (current.aufgaben || [])
+                        }
+                    };
+                });
+            };
+
+            const toggleGdAufgabe = (gdId, aufgabe) => {
+                setEintraege(prev => {
+                    const current = prev[gdId] || { status: 'ja', aufgaben: [] };
+                    const exists = (current.aufgaben || []).includes(aufgabe);
+                    const nextAufgaben = exists
+                        ? current.aufgaben.filter(a => a !== aufgabe)
+                        : [...(current.aufgaben || []), aufgabe];
+                    return {
+                        ...prev,
+                        [gdId]: { ...current, aufgaben: nextAufgaben }
+                    };
+                });
+            };
+
+            // Atomares Speichern in Firebase (nur das eigene Feld r_<hex> wird gepatcht!)
+            const handleSaveFinal = async () => {
+                if (isSaving || !umfrage) return;
+                setIsSaving(true);
+                try {
+                    const cleanName = name.trim();
+                    const fieldKey = toSafeFieldKey('r', `${umfrage.id}__${cleanName}`);
+                    const payload = {
+                        umfrageId: umfrage.id,
+                        name: cleanName,
+                        eintraege,
+                        kommentar: kommentar.trim(),
+                        aktualisiertAm: new Date().toISOString()
+                    };
+                    const ok = await vm.patchDocField('festtagsAntworten', fieldKey, payload);
+                    if (!ok) throw new Error("Speichern fehlgeschlagen");
+
+                    // Lokale Antworten-Liste für sofortige Konsistenz aktualisieren
+                    setAlleAntworten(prev => {
+                        const filtered = prev.filter(a => (a.name || "").toLowerCase() !== cleanName.toLowerCase());
+                        return [{ ...payload, _fieldKey: fieldKey }, ...filtered];
+                    });
+                    setHatBereitsGeantwortet(true);
+                    setStep((umfrage.gottesdienste || []).length + 2);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                } catch (e) {
+                    vm.showToast("Verbindungsfehler! Deine Antwort konnte nicht gespeichert werden. Bitte versuche es erneut.", "error");
+                } finally {
+                    setIsSaving(false);
+                }
+            };
+
+            if (loading) {
+                return (
+                    <div className="min-h-screen w-full bg-[#eef2ff] flex flex-col items-center justify-center p-6">
+                        <i className="fa-solid fa-circle-notch fa-spin text-5xl text-indigo-600 mb-4"></i>
+                        <p className="text-gray-600 font-semibold">Lade Umfrage...</p>
+                    </div>
+                );
+            }
+
+            if (!umfrage) {
+                return (
+                    <div className="min-h-screen w-full bg-[#eef2ff] flex flex-col items-center justify-center p-4">
+                        <div className="bg-white rounded-3xl shadow-sm border border-gray-200 p-8 max-w-md w-full text-center">
+                            <div className="w-16 h-16 bg-red-50 text-red-500 rounded-full flex items-center justify-center mx-auto mb-4 text-3xl">
+                                <i className="fa-solid fa-link-slash"></i>
+                            </div>
+                            <h1 className="text-2xl font-bold text-gray-900 mb-2">Umfrage nicht gefunden</h1>
+                            <p className="text-gray-500 text-sm mb-6">Dieser Umfrage-Link ist leider ungültig oder die Umfrage wurde bereits entfernt.</p>
+                            <button onClick={exitPortal} className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-xl transition">
+                                Zur Startseite
+                            </button>
+                        </div>
+                        <LegalFooter className="mt-6" />
+                    </div>
+                );
+            }
+
+            if (!umfrage.aktiv) {
+                return (
+                    <div className="min-h-screen w-full bg-[#eef2ff] flex flex-col items-center justify-center p-4">
+                        <div className="bg-white rounded-3xl shadow-sm border border-gray-200 p-8 max-w-md w-full text-center">
+                            <div className="w-16 h-16 bg-amber-50 text-amber-500 rounded-full flex items-center justify-center mx-auto mb-4 text-3xl">
+                                <i className="fa-solid fa-lock"></i>
+                            </div>
+                            <h1 className="text-2xl font-bold text-gray-900 mb-2">{umfrage.titel}</h1>
+                            <p className="text-gray-600 text-sm mb-6">Diese Umfrage ist bereits geschlossen. Der Festtagsplan wird erstellt bzw. wurde bereits veröffentlicht.</p>
+                            <button onClick={exitPortal} className="w-full bg-gray-900 hover:bg-black text-white font-bold py-3 rounded-xl transition">
+                                Zur Startseite
+                            </button>
+                        </div>
+                        <LegalFooter className="mt-6" />
+                    </div>
+                );
+            }
+
+            const gottesdienste = umfrage.gottesdienste || [];
+            const totalGd = gottesdienste.length;
+            const summaryStep = totalGd + 1;
+            const doneStep = totalGd + 2;
+
+            // Abschluss-Seite
+            if (step === doneStep) {
+                return (
+                    <div className="min-h-screen w-full bg-[#eef2ff] flex flex-col items-center justify-center p-4">
+                        <div className="max-w-xl w-full bg-white rounded-3xl shadow-sm border border-gray-200 p-8 text-center">
+                            <div className="w-20 h-20 bg-emerald-50 text-emerald-500 rounded-full flex items-center justify-center mx-auto mb-5 text-5xl">
+                                <i className="fa-solid fa-circle-check"></i>
+                            </div>
+                            <h1 className="text-3xl font-black text-gray-900 mb-2">Vielen Dank, {name}!</h1>
+                            <p className="text-gray-600 mb-6 leading-relaxed">
+                                Deine Angaben für <strong>{umfrage.titel}</strong> wurden sicher gespeichert. Sobald alle Rückmeldungen da sind, erstellen wir daraus einen fairen Plan für alle.
+                            </p>
+                            <div className="space-y-3">
+                                <button onClick={() => setStep(summaryStep)} className="w-full bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold py-3 rounded-xl transition">
+                                    Angaben ansehen oder ändern
+                                </button>
+                                <button onClick={() => { setStep(0); setName(""); setEintraege({}); setKommentar(""); setHatBereitsGeantwortet(false); }} className="w-full bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 font-bold py-3 rounded-xl transition">
+                                    Für ein weiteres Kind / Geschwisterkind eintragen
+                                </button>
+                                <button onClick={exitPortal} className="text-gray-400 hover:text-gray-600 text-sm font-medium pt-2 block w-full">
+                                    Zur Startseite
+                                </button>
+                            </div>
+                        </div>
+                        <LegalFooter className="mt-6" />
+                    </div>
+                );
+            }
+
+            const currentGd = (step >= 1 && step <= totalGd) ? gottesdienste[step - 1] : null;
+            const currentEntry = currentGd ? (eintraege[currentGd.id] || { status: '', aufgaben: [] }) : null;
+            const ampel = currentGd ? getAmpelStatus(currentGd.id, currentGd.bedarf, alleAntworten, name.trim()) : null;
+
+            return (
+                <div className="min-h-screen w-full flex flex-col bg-[#eef2ff] overflow-x-hidden">
+                    <div className="flex-1 py-6 md:py-10 px-4">
+                        <div className="max-w-2xl mx-auto w-full pb-8">
+                            {/* Admin-Vorschau Hinweis */}
+                            {vm.isAdminAuthenticated && vm.previousRoute === 'admin' && (
+                                <div className="mb-4 bg-gray-900 text-white px-4 py-2.5 rounded-xl flex items-center justify-between text-xs font-semibold shadow-sm">
+                                    <span><i className="fa-solid fa-eye mr-2 text-indigo-400"></i>Vorschau der Eltern-Ansicht</span>
+                                    <button onClick={exitPortal} className="bg-white/15 hover:bg-white/25 px-3 py-1 rounded-lg transition">Zurück zum Admin</button>
+                                </div>
+                            )}
+
+                            {/* Kopfkarte */}
+                            <div className="bg-white rounded-2xl shadow-sm border border-indigo-100 overflow-hidden mb-5">
+                                <div className="h-3 bg-indigo-600 w-full"></div>
+                                <div className="p-6 md:p-7">
+                                    <div className="flex items-center space-x-2 text-indigo-600 text-xs font-bold uppercase tracking-wider mb-1">
+                                        <i className="fa-solid fa-star"></i>
+                                        <span>Festtags-Abfrage • Messdiener Thalau</span>
+                                    </div>
+                                    <h1 className="text-2xl md:text-3xl font-black text-gray-900 mb-2">{umfrage.titel}</h1>
+                                    {step === 0 && umfrage.beschreibung && (
+                                        <p className="text-gray-600 text-sm md:text-base leading-relaxed whitespace-pre-wrap">{umfrage.beschreibung}</p>
+                                    )}
+                                    {step > 0 && (
+                                        <div className="mt-3">
+                                            <div className="flex justify-between text-xs font-bold text-gray-500 mb-1.5">
+                                                <span>{step <= totalGd ? `Gottesdienst ${step} von ${totalGd}` : "Zusammenfassung & Absenden"}</span>
+                                                <span className="text-indigo-600">{name}</span>
+                                            </div>
+                                            <div className="w-full h-2 bg-indigo-50 rounded-full overflow-hidden">
+                                                <div className="h-full bg-indigo-600 rounded-full transition-all duration-300" style={{ width: `${Math.min(100, Math.round((step / (totalGd + 1)) * 100))}%` }}></div>
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+
+                            {/* SCHRITT 0: NAMEN AUSWÄHLEN */}
+                            {step === 0 && (
+                                <div className="space-y-5">
+                                    <div className="bg-indigo-50 border border-indigo-200 rounded-2xl p-4 text-indigo-900 text-sm flex items-start space-x-3">
+                                        <i className="fa-solid fa-circle-info text-indigo-600 mt-0.5 text-lg"></i>
+                                        <div>
+                                            <strong>Hinweis:</strong> Dies ist <u>keine feste Buchung</u>! Gib auf den nächsten Seiten einfach an, wann du Zeit hast. Wir erstellen danach einen fairen Plan, damit möglichst alle dran kommen.
+                                        </div>
+                                    </div>
+                                    <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 md:p-8">
+                                        <label className="block text-lg font-bold text-gray-800 mb-2">Vor- und Nachname <span className="text-red-500">*</span></label>
+                                        <p className="text-xs text-gray-400 mb-5">Bitte wähle deinen Namen aus der Vorschlagsliste aus.</p>
+                                        <AutocompleteField
+                                            value={name}
+                                            onChange={setName}
+                                            suggestions={vm.alleMinis}
+                                            placeholder="Name eintippen..."
+                                            className="w-full border-b-2 border-gray-200 focus:border-indigo-600 pb-2.5 text-lg outline-none bg-transparent transition-colors"
+                                        />
+                                    </div>
+                                    <div className="flex justify-between items-center pt-2">
+                                        <button onClick={exitPortal} className="text-gray-500 font-bold hover:bg-white/70 px-4 py-2.5 rounded-xl transition">Abbrechen</button>
+                                        <button onClick={handleNameWeiter} disabled={!name.trim()} className="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-bold px-8 py-3.5 rounded-xl transition shadow-md flex items-center">
+                                            Weiter <i className="fa-solid fa-arrow-right ml-2"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* SCHRITTE 1..N: EINZELNER GOTTESDIENST */}
+                            {currentGd && (
+                                <div className="space-y-5">
+                                    {hatBereitsGeantwortet && step === 1 && (
+                                        <div className="bg-blue-50 border border-blue-200 text-blue-800 px-4 py-3 rounded-xl text-xs font-semibold flex items-center">
+                                            <i className="fa-solid fa-pen-to-square mr-2"></i>
+                                            Deine bisherigen Angaben wurden geladen – du kannst sie hier einfach anpassen.
+                                        </div>
+                                    )}
+
+                                    <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 md:p-8">
+                                        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                                            <span className="text-indigo-600 font-bold text-sm bg-indigo-50 px-3 py-1 rounded-full">
+                                                <i className="fa-regular fa-calendar mr-1.5"></i>
+                                                {currentGd.wochentag}{currentGd.datum ? `, ${currentGd.datum}` : ""}
+                                            </span>
+                                            {currentGd.uhrzeit && (
+                                                <span className="text-gray-800 font-black text-lg">
+                                                    <i className="fa-regular fa-clock text-gray-400 mr-1.5 text-sm"></i>
+                                                    {currentGd.uhrzeit} Uhr
+                                                </span>
+                                            )}
+                                        </div>
+
+                                        <h2 className="text-2xl md:text-3xl font-black text-gray-900 mb-2">{currentGd.anlass}</h2>
+                                        {currentGd.hinweis && (
+                                            <p className="text-sm text-gray-500 mb-4">{currentGd.hinweis}</p>
+                                        )}
+
+                                        {/* Ampel-Anzeige (ohne exakte Zahl!) */}
+                                        {ampel && (
+                                            <div className={`mt-4 mb-6 p-3.5 rounded-xl border flex items-center space-x-3 ${ampel.bg}`}>
+                                                <span className={`w-4 h-4 rounded-full shrink-0 shadow-sm ${ampel.dot}`}></span>
+                                                <div>
+                                                    <div className="font-bold text-sm leading-tight">{ampel.label}</div>
+                                                    <div className="text-xs opacity-80 mt-0.5">{ampel.sub}</div>
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        <label className="block text-sm font-bold text-gray-700 uppercase tracking-wide mb-3">Kannst du hier dienen? *</label>
+                                        <div className="space-y-3">
+                                            <button
+                                                type="button"
+                                                onClick={() => setGdStatus(currentGd.id, 'ja')}
+                                                className={`w-full p-4 rounded-2xl border-2 text-left transition flex items-center space-x-4 ${currentEntry.status === 'ja' ? 'border-emerald-500 bg-emerald-50 shadow-sm' : 'border-gray-200 hover:border-emerald-300 bg-white'}`}
+                                            >
+                                                <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 text-lg ${currentEntry.status === 'ja' ? 'bg-emerald-500 text-white' : 'bg-emerald-100 text-emerald-600'}`}>
+                                                    <i className="fa-solid fa-check"></i>
+                                                </div>
+                                                <div>
+                                                    <div className="font-bold text-gray-900 text-base">Ja, ich kann / möchte gerne dienen</div>
+                                                    <div className="text-xs text-gray-500">Ich stehe für diesen Gottesdienst zur Verfügung</div>
+                                                </div>
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                onClick={() => setGdStatus(currentGd.id, 'evtl')}
+                                                className={`w-full p-4 rounded-2xl border-2 text-left transition flex items-center space-x-4 ${currentEntry.status === 'evtl' ? 'border-amber-500 bg-amber-50 shadow-sm' : 'border-gray-200 hover:border-amber-300 bg-white'}`}
+                                            >
+                                                <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 text-lg ${currentEntry.status === 'evtl' ? 'bg-amber-500 text-white' : 'bg-amber-100 text-amber-600'}`}>
+                                                    <i className="fa-solid fa-hand-holding-heart"></i>
+                                                </div>
+                                                <div>
+                                                    <div className="font-bold text-gray-900 text-base">Nur wenn noch jemand fehlt</div>
+                                                    <div className="text-xs text-gray-500">Als Reserve, falls nicht genug andere können</div>
+                                                </div>
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                onClick={() => setGdStatus(currentGd.id, 'nein')}
+                                                className={`w-full p-4 rounded-2xl border-2 text-left transition flex items-center space-x-4 ${currentEntry.status === 'nein' ? 'border-red-500 bg-red-50 shadow-sm' : 'border-gray-200 hover:border-red-300 bg-white'}`}
+                                            >
+                                                <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 text-lg ${currentEntry.status === 'nein' ? 'bg-red-500 text-white' : 'bg-red-100 text-red-600'}`}>
+                                                    <i className="fa-solid fa-xmark"></i>
+                                                </div>
+                                                <div>
+                                                    <div className="font-bold text-gray-900 text-base">Nein, leider verhindert</div>
+                                                    <div className="text-xs text-gray-500">Ich bin im Urlaub oder habe keine Zeit</div>
+                                                </div>
+                                            </button>
+                                        </div>
+
+                                        {/* Aufgaben-Wünsche bei Ja oder Evtl */}
+                                        {(currentEntry.status === 'ja' || currentEntry.status === 'evtl') && (currentGd.aufgaben || []).length > 0 && (
+                                            <div className="mt-7 pt-6 border-t border-gray-100">
+                                                <label className="block text-sm font-bold text-gray-800 mb-1">
+                                                    Welche Aufgabe(n) würdest du gerne übernehmen?
+                                                </label>
+                                                <p className="text-xs text-gray-400 mb-4">Optional – du kannst eine oder mehrere Aufgaben antippen.</p>
+                                                <div className="flex flex-wrap gap-2.5">
+                                                    {currentGd.aufgaben.map(aufg => {
+                                                        const selected = (currentEntry.aufgaben || []).includes(aufg);
+                                                        return (
+                                                            <button
+                                                                key={aufg}
+                                                                type="button"
+                                                                onClick={() => toggleGdAufgabe(currentGd.id, aufg)}
+                                                                className={`px-4 py-2.5 rounded-xl text-sm font-bold border-2 transition flex items-center space-x-2 ${selected ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'bg-gray-50 text-gray-700 border-gray-200 hover:border-indigo-300'}`}
+                                                            >
+                                                                <i className={`fa-solid ${selected ? 'fa-check-circle' : 'fa-circle-plus opacity-40'}`}></i>
+                                                                <span>{aufg}</span>
+                                                            </button>
+                                                        );
+                                                    })}
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    <div className="flex justify-between items-center pt-2">
+                                        <button
+                                            onClick={() => { setStep(step - 1); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+                                            className="bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 font-bold px-5 py-3 rounded-xl transition"
+                                        >
+                                            <i className="fa-solid fa-arrow-left mr-2"></i>Zurück
+                                        </button>
+                                        <button
+                                            disabled={!currentEntry.status}
+                                            onClick={() => { setStep(step + 1); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+                                            className="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white font-bold px-8 py-3 rounded-xl shadow-md transition flex items-center"
+                                        >
+                                            {step === totalGd ? "Zur Übersicht" : "Weiter"} <i className="fa-solid fa-arrow-right ml-2"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* ZUSAMMENFASSUNG & ABSENDEN */}
+                            {step === summaryStep && (
+                                <div className="space-y-5">
+                                    <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 md:p-8">
+                                        <h2 className="text-xl font-black text-gray-900 mb-1">Deine Übersicht</h2>
+                                        <p className="text-xs text-gray-500 mb-5">Bitte prüfe kurz deine Angaben und tippe unten auf „Speichern“.</p>
+
+                                        <div className="space-y-3 mb-6">
+                                            {gottesdienste.map((gd, idx) => {
+                                                const ent = eintraege[gd.id] || { status: '', aufgaben: [] };
+                                                const badge = ent.status === 'ja'
+                                                    ? { txt: 'Ja, ich kann', cls: 'bg-emerald-100 text-emerald-800' }
+                                                    : ent.status === 'evtl'
+                                                    ? { txt: 'Wenn nötig', cls: 'bg-amber-100 text-amber-800' }
+                                                    : { txt: 'Verhindert', cls: 'bg-red-100 text-red-700' };
+                                                return (
+                                                    <div key={gd.id} className="p-4 rounded-xl bg-gray-50 border border-gray-200 flex items-start justify-between gap-3">
+                                                        <div>
+                                                            <div className="text-xs font-bold text-indigo-600">{gd.wochentag}{gd.datum ? `, ${gd.datum}` : ""} {gd.uhrzeit ? `• ${gd.uhrzeit} Uhr` : ""}</div>
+                                                            <div className="font-bold text-gray-900">{gd.anlass}</div>
+                                                            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                                                                <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${badge.cls}`}>{badge.txt}</span>
+                                                                {(ent.aufgaben || []).map(a => (
+                                                                    <span key={a} className="text-xs bg-indigo-50 text-indigo-700 border border-indigo-100 px-2 py-0.5 rounded-full font-semibold">{a}</span>
+                                                                ))}
+                                                            </div>
+                                                        </div>
+                                                        <button onClick={() => setStep(idx + 1)} className="text-xs font-bold text-indigo-600 hover:underline shrink-0 pt-1">Ändern</button>
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+
+                                        <div>
+                                            <label className="block text-sm font-bold text-gray-700 mb-1.5">Optionaler Hinweis / Wunsch</label>
+                                            <textarea
+                                                rows="3"
+                                                value={kommentar}
+                                                onChange={e => setKommentar(e.target.value)}
+                                                placeholder="z. B. Gerne zusammen mit Geschwistern, maximal 1-2 Dienste..."
+                                                className="w-full border border-gray-300 rounded-xl p-3 text-sm focus:border-indigo-500 outline-none"
+                                            ></textarea>
+                                        </div>
+                                    </div>
+
+                                    <div className="flex justify-between items-center pt-2">
+                                        <button onClick={() => setStep(totalGd)} disabled={isSaving} className="bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 font-bold px-5 py-3 rounded-xl transition">
+                                            <i className="fa-solid fa-arrow-left mr-2"></i>Zurück
+                                        </button>
+                                        <button onClick={handleSaveFinal} disabled={isSaving} className="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold px-8 py-3.5 rounded-xl shadow-md transition flex items-center">
+                                            {isSaving ? <i className="fa-solid fa-circle-notch fa-spin mr-2"></i> : <i className="fa-solid fa-paper-plane mr-2"></i>}
+                                            {isSaving ? "Speichere..." : "Antwort speichern"}
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+
+                            <LegalFooter className="mt-8" />
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
         function AbwesenheitenPortal() {
             const vm = useViewModel();
             const [step, setStep] = useState(1);
@@ -1112,7 +1804,6 @@ Sie haben jederzeit das Recht auf unentgeltliche Auskunft über Herkunft, Empfä
 
                 setIsSaving(true);
                 try {
-                    // 1. Zuerst immer den aktuellen Cloud-Stand abrufen, damit NIEMALS fremde Einträge überschrieben werden!
                     const fields = await vm.fetchRawDocFields('urlaubsAbwesenheiten');
                     let cloudList = [];
                     if (fields.dataJson?.stringValue) {
@@ -1120,10 +1811,8 @@ Sie haben jederzeit das Recht auf unentgeltliche Auskunft über Herkunft, Empfä
                         if (!Array.isArray(cloudList)) cloudList = [];
                     }
 
-                    // 2. Neue Einträge an die aktuelle Cloud-Liste anhängen
                     const mergedList = [...cloudList, ...neueAbwesenheiten];
 
-                    // 3. Direkt in Firebase speichern und Erfolg prüfen
                     const ok = await vm.syncDoc('urlaubsAbwesenheiten', {
                         dataJson: { stringValue: JSON.stringify(mergedList) }
                     });
@@ -1350,7 +2039,6 @@ Sie haben jederzeit das Recht auf unentgeltliche Auskunft über Herkunft, Empfä
             const [minis, setMinis] = useState([""]);
             const [isSaving, setIsSaving] = useState(false);
 
-            // Atomares Fetch-Before-Write für das Pfarrbüro
             const handleSave = async () => {
                 if (isSaving) return;
                 if(!datum) { 
@@ -1475,8 +2163,21 @@ Sie haben jederzeit das Recht auf unentgeltliche Auskunft über Herkunft, Empfä
         function Sidebar() {
             const { activeTab, setActiveTab, logoutAdmin } = useViewModel();
             const menuItems = [
-                { section: "Arbeitsbereich", items: [{ id: 'planer', label: 'Planer', icon: 'fa-regular fa-file-lines' }, { id: 'prozessionen', label: 'Prozessionen', icon: 'fa-solid fa-person-walking' }, { id: 'events', label: 'Events & Aktionen', icon: 'fa-solid fa-champagne-glasses' }, { id: 'vormerken', label: 'Vormerken', icon: 'fa-regular fa-calendar-check' }, { id: 'abwesenheiten_admin', label: 'Abwesenheiten', icon: 'fa-solid fa-user-clock' }, { id: 'statistik', label: 'Statistik', icon: 'fa-solid fa-chart-column' }, { id: 'notizen', label: 'Notizen', icon: 'fa-regular fa-note-sticky' }, { id: 'werkzeuge', label: 'Werkzeuge', icon: 'fa-solid fa-screwdriver-wrench' }]}, 
-                { section: "Konfiguration", items: [{ id: 'messdiener', label: 'Messdiener & Gruppen', icon: 'fa-solid fa-user-group' }, { id: 'einstellungen', label: 'Einstellungen', icon: 'fa-solid fa-gear' }]}
+                { section: "Arbeitsbereich", items: [
+                    { id: 'planer', label: 'Planer', icon: 'fa-regular fa-file-lines' },
+                    { id: 'festtage', label: 'Festtage & Umfragen', icon: 'fa-solid fa-star' },
+                    { id: 'prozessionen', label: 'Prozessionen', icon: 'fa-solid fa-person-walking' },
+                    { id: 'events', label: 'Events & Aktionen', icon: 'fa-solid fa-champagne-glasses' },
+                    { id: 'vormerken', label: 'Vormerken', icon: 'fa-regular fa-calendar-check' },
+                    { id: 'abwesenheiten_admin', label: 'Abwesenheiten', icon: 'fa-solid fa-user-clock' },
+                    { id: 'statistik', label: 'Statistik', icon: 'fa-solid fa-chart-column' },
+                    { id: 'notizen', label: 'Notizen', icon: 'fa-regular fa-note-sticky' },
+                    { id: 'werkzeuge', label: 'Werkzeuge', icon: 'fa-solid fa-screwdriver-wrench' }
+                ]}, 
+                { section: "Konfiguration", items: [
+                    { id: 'messdiener', label: 'Messdiener & Gruppen', icon: 'fa-solid fa-user-group' },
+                    { id: 'einstellungen', label: 'Einstellungen', icon: 'fa-solid fa-gear' }
+                ]}
             ];
             return (
                 <div className="w-[260px] h-full bg-[#f5f5f5] border-r border-gray-300 flex flex-col select-none z-20 shrink-0 justify-between">
@@ -1513,6 +2214,1288 @@ Sie haben jederzeit das Recht auf unentgeltliche Auskunft über Herkunft, Empfä
                     <div className="px-4 border-t border-gray-200">
                         <LegalFooter className="py-3 text-[11px]" />
                     </div>
+                </div>
+            );
+        }
+
+        // ==========================================
+        // 3. ADMIN-ANSICHT: FESTTAGE & UMFRAGEN
+        // ==========================================
+        function FesttageAdminView() {
+            const vm = useViewModel();
+            const [umfragen, setUmfragen] = useState([]);
+            const [selectedId, setSelectedId] = useState(null);
+            const [draft, setDraft] = useState(null);
+            const [hasUnsaved, setHasUnsaved] = useState(false);
+            const [antworten, setAntworten] = useState([]);
+            const [subTab, setSubTab] = useState('editor'); // 'editor' | 'auswertung' | 'plan' | 'export'
+            const [loadingList, setLoadingList] = useState(true);
+            const [saving, setSaving] = useState(false);
+            const [showVorlageModal, setShowVorlageModal] = useState(false);
+            const [newAufgabeInputs, setNewAufgabeInputs] = useState({});
+            const [expandedQuickTasks, setExpandedQuickTasks] = useState({});
+            const [filterGdId, setFilterGdId] = useState('alle');
+            const [showNonResponders, setShowNonResponders] = useState(false);
+            const [kiBusy, setKiBusy] = useState(false);
+            const [addMiniModalGd, setAddMiniModalGd] = useState(null);
+            const [customMiniName, setCustomMiniName] = useState("");
+            const [pdfMitAufgaben, setPdfMitAufgaben] = useState(true);
+            const [vormerkSaving, setVormerkSaving] = useState(false);
+
+            const loadAllUmfragen = async (keepSelectedId = null) => {
+                setLoadingList(true);
+                try {
+                    const list = await vm.fetchFesttagsUmfragen();
+                    setUmfragen(list);
+                    const targetId = keepSelectedId || selectedId;
+                    if (targetId) {
+                        const found = list.find(u => u.id === targetId);
+                        if (found) {
+                            setDraft(JSON.parse(JSON.stringify(found)));
+                            setHasUnsaved(false);
+                        }
+                    }
+                } catch (e) {
+                    vm.showToast("Fehler beim Laden der Festtagsumfragen.", "error");
+                } finally {
+                    setLoadingList(false);
+                }
+            };
+
+            const loadAntworten = async (uId) => {
+                if (!uId) return;
+                try {
+                    const list = await vm.fetchFesttagsAntworten(uId);
+                    setAntworten(list);
+                } catch (e) {}
+            };
+
+            useEffect(() => {
+                loadAllUmfragen();
+            }, []);
+
+            useEffect(() => {
+                if (selectedId) {
+                    const found = umfragen.find(u => u.id === selectedId);
+                    if (found) {
+                        setDraft(JSON.parse(JSON.stringify(found)));
+                        setHasUnsaved(false);
+                    }
+                    loadAntworten(selectedId);
+                } else {
+                    setDraft(null);
+                    setAntworten([]);
+                }
+            }, [selectedId]);
+
+            const updateDraft = (updater) => {
+                setDraft(prev => {
+                    const next = typeof updater === 'function' ? updater(prev) : updater;
+                    return next;
+                });
+                setHasUnsaved(true);
+            };
+
+            const saveDraftToCloud = async (overrideObj = null, silentToast = false) => {
+                const toSave = overrideObj || draft;
+                if (!toSave || saving) return false;
+                setSaving(true);
+                try {
+                    const fieldKey = toSafeFieldKey('u', toSave.id);
+                    const ok = await vm.patchDocField('festtagsUmfragen', fieldKey, toSave);
+                    if (!ok) throw new Error("Cloud-Fehler");
+                    setUmfragen(prev => {
+                        const exists = prev.some(u => u.id === toSave.id);
+                        return exists ? prev.map(u => u.id === toSave.id ? toSave : u) : [toSave, ...prev];
+                    });
+                    setDraft(JSON.parse(JSON.stringify(toSave)));
+                    setHasUnsaved(false);
+                    if (!silentToast) vm.showToast("Festtagsumfrage sicher gespeichert!", "success");
+                    return true;
+                } catch (e) {
+                    vm.showToast("Fehler beim Speichern in Firebase!", "error");
+                    return false;
+                } finally {
+                    setSaving(false);
+                }
+            };
+
+            const handleCreateFromVorlage = async (typ) => {
+                const neu = createFesttagVorlage(typ);
+                setShowVorlageModal(false);
+                setSelectedId(neu.id);
+                setDraft(neu);
+                setSubTab('editor');
+                await saveDraftToCloud(neu);
+            };
+
+            const handleDeleteUmfrage = (u) => {
+                vm.showConfirm(
+                    "Umfrage löschen?",
+                    `Möchtest du „${u.titel}“ wirklich löschen? Bestehende Vormerkungen im normalen Plan bleiben erhalten.`,
+                    async () => {
+                        const ok = await vm.deleteDocField('festtagsUmfragen', toSafeFieldKey('u', u.id));
+                        if (ok) {
+                            setUmfragen(prev => prev.filter(x => x.id !== u.id));
+                            if (selectedId === u.id) {
+                                setSelectedId(null);
+                                setDraft(null);
+                            }
+                            vm.showToast("Umfrage gelöscht.", "success");
+                        } else {
+                            vm.showToast("Löschen fehlgeschlagen.", "error");
+                        }
+                    }
+                );
+            };
+
+            const getShareUrl = (id) => {
+                const base = window.location.origin + window.location.pathname;
+                const params = new URLSearchParams();
+                if (vm.firebaseProjectId && vm.firebaseProjectId !== DEFAULT_FIREBASE_PROJECT_ID) {
+                    params.set('id', vm.firebaseProjectId);
+                }
+                params.set('umfrage', id);
+                return `${base}?${params.toString()}`;
+            };
+
+            const copyShareUrl = (id) => {
+                const url = getShareUrl(id);
+                const ta = document.createElement("textarea");
+                ta.value = url;
+                document.body.appendChild(ta);
+                ta.select();
+                try {
+                    document.execCommand('copy');
+                    vm.showToast("Umfrage-Link in die Zwischenablage kopiert!", "success");
+                } catch (e) {
+                    vm.showToast("Konnte nicht automatisch kopieren.", "error");
+                }
+                document.body.removeChild(ta);
+            };
+
+            // Gottesdienst-Editor Hilfsfunktionen
+            const addGottesdienst = () => {
+                updateDraft(prev => ({
+                    ...prev,
+                    gottesdienste: [
+                        ...(prev.gottesdienste || []),
+                        {
+                            id: crypto.randomUUID(),
+                            anlass: "Neuer Gottesdienst",
+                            datum: "",
+                            wochentag: "Sonntag",
+                            uhrzeit: "09.30",
+                            bedarf: 4,
+                            hinweis: "",
+                            aufgaben: ["Kreuz", "Flambeau", "Gabenbereitung", "Normaler Dienst"]
+                        }
+                    ]
+                }));
+            };
+
+            const updateGdField = (gdId, field, value) => {
+                updateDraft(prev => ({
+                    ...prev,
+                    gottesdienste: (prev.gottesdienste || []).map(gd => gd.id === gdId ? { ...gd, [field]: value } : gd)
+                }));
+            };
+
+            const moveGd = (index, direction) => {
+                updateDraft(prev => {
+                    const arr = [...(prev.gottesdienste || [])];
+                    const target = index + direction;
+                    if (target < 0 || target >= arr.length) return prev;
+                    [arr[index], arr[target]] = [arr[target], arr[index]];
+                    return { ...prev, gottesdienste: arr };
+                });
+            };
+
+            const removeGd = (gdId) => {
+                vm.showConfirm("Gottesdienst entfernen?", "Soll dieser Gottesdienst aus der Umfrage entfernt werden?", () => {
+                    updateDraft(prev => ({
+                        ...prev,
+                        gottesdienste: (prev.gottesdienste || []).filter(gd => gd.id !== gdId)
+                    }));
+                });
+            };
+
+            const addAufgabeToGd = (gdId, rawText) => {
+                const clean = (rawText || "").trim();
+                if (!clean) return;
+                updateDraft(prev => ({
+                    ...prev,
+                    gottesdienste: (prev.gottesdienste || []).map(gd => {
+                        if (gd.id !== gdId) return gd;
+                        if ((gd.aufgaben || []).includes(clean)) return gd;
+                        return { ...gd, aufgaben: [...(gd.aufgaben || []), clean] };
+                    })
+                }));
+                setNewAufgabeInputs(prev => ({ ...prev, [gdId]: "" }));
+            };
+
+            const removeAufgabeFromGd = (gdId, aufg) => {
+                updateDraft(prev => ({
+                    ...prev,
+                    gottesdienste: (prev.gottesdienste || []).map(gd => gd.id === gdId ? { ...gd, aufgaben: (gd.aufgaben || []).filter(a => a !== aufg) } : gd)
+                }));
+            };
+
+            // Lokaler Fairness-Algorithmus (funktioniert immer – auch ohne Gemini-API-Key!)
+            const generateFairPlanLocal = () => {
+                if (!draft) return;
+                if (antworten.length === 0) {
+                    vm.showToast("Noch keine Rückmeldungen vorhanden!", "error");
+                    return;
+                }
+                const gds = draft.gottesdienste || [];
+                const counts = {};
+                const newPlan = {};
+
+                // Schwierigste Gottesdienste zuerst (wenigste Ja-Kandidaten im Verhältnis zum Bedarf)
+                const rankedGds = [...gds].sort((a, b) => {
+                    const jaA = antworten.filter(r => r.eintraege?.[a.id]?.status === 'ja').length;
+                    const jaB = antworten.filter(r => r.eintraege?.[b.id]?.status === 'ja').length;
+                    return (jaA / Math.max(1, a.bedarf || 4)) - (jaB / Math.max(1, b.bedarf || 4));
+                });
+
+                rankedGds.forEach(gd => {
+                    const need = Math.max(1, parseInt(gd.bedarf, 10) || 4);
+                    const jaKand = antworten.filter(r => r.eintraege?.[gd.id]?.status === 'ja');
+                    const evtlKand = antworten.filter(r => r.eintraege?.[gd.id]?.status === 'evtl');
+
+                    const sortByFairness = (arr) => [...arr].sort((a, b) => {
+                        const diff = (counts[a.name] || 0) - (counts[b.name] || 0);
+                        if (diff !== 0) return diff;
+                        return Math.random() - 0.5;
+                    });
+
+                    const chosen = [];
+                    for (const cand of [...sortByFairness(jaKand), ...sortByFairness(evtlKand)]) {
+                        if (chosen.length >= need) break;
+                        if (chosen.some(c => c.name === cand.name)) continue;
+                        const wuensche = cand.eintraege?.[gd.id]?.aufgaben || [];
+                        // Möglichst eine noch nicht vergebene Wunschaufgabe zuweisen
+                        const usedTasks = chosen.map(c => c.aufgabe).filter(Boolean);
+                        let assignedTask = wuensche.find(w => !usedTasks.includes(w)) || wuensche[0] || (gd.aufgaben || []).find(a => !usedTasks.includes(a)) || "";
+                        chosen.push({ name: cand.name, aufgabe: assignedTask });
+                        counts[cand.name] = (counts[cand.name] || 0) + 1;
+                    }
+                    newPlan[gd.id] = chosen;
+                });
+
+                updateDraft(prev => ({ ...prev, plan: newPlan }));
+                vm.showToast("Fairer Festtagsplan lokal berechnet! Du kannst ihn jetzt anpassen & speichern.", "success");
+            };
+
+            // KI-Plan-Generator über Gemini API (mit automatischem Fallback auf Fairness-Algorithmus)
+            const generatePlanWithKI = async () => {
+                if (!draft) return;
+                if (antworten.length === 0) {
+                    vm.showToast("Noch keine Rückmeldungen vorhanden!", "error");
+                    return;
+                }
+                if (!vm.apiKey) {
+                    vm.showToast("Kein Gemini API-Key hinterlegt – nutze lokalen Fairness-Algorithmus.", "info");
+                    generateFairPlanLocal();
+                    return;
+                }
+
+                setKiBusy(true);
+                try {
+                    const inputData = {
+                        umfrage: draft.titel,
+                        gottesdienste: (draft.gottesdienste || []).map(gd => ({
+                            id: gd.id,
+                            anlass: gd.anlass,
+                            datum: gd.datum,
+                            uhrzeit: gd.uhrzeit,
+                            bedarf: parseInt(gd.bedarf, 10) || 4,
+                            moeglicheAufgaben: gd.aufgaben || []
+                        })),
+                        rueckmeldungen: antworten.map(a => ({
+                            name: a.name,
+                            kommentar: a.kommentar || "",
+                            verfuegbarkeit: a.eintraege || {}
+                        }))
+                    };
+
+                    const prompt = `Du bist ein gerechter Messdiener-Planer. Erstelle einen optimalen Festtagsplan aus den folgenden Rückmeldungen.
+STRENGE REGELN:
+1. Teile NIEMALS jemanden ein, der für einen Gottesdienst "nein" angegeben oder nicht geantwortet hat.
+2. Bevorzuge Personen mit Status "ja" stark vor "evtl" (nutze "evtl" nur, wenn sonst der Bedarf nicht gedeckt wird).
+3. FAIRNESS IST DAS WICHTIGSTE ZIEL: Möglichst ALLE Personen, die irgendwo "ja" gesagt haben, sollen mindestens einmal drankommen. Verteile die Gesamtzahl der Einsätze pro Person möglichst gleichmäßig (keiner 4x während andere 0x oder 1x sind).
+4. Berücksichtige Wunsch-Aufgaben der Messdiener und Kommentare (z. B. Geschwisterwünsche).
+5. Gib für jeden Gottesdienst exakt die id und eine Liste "einteilung" mit { "name": "...", "aufgabe": "..." } zurück.
+
+DATEN:
+${JSON.stringify(inputData)}`;
+
+                    const body = {
+                        contents: [{ parts: [{ text: prompt }] }],
+                        generationConfig: {
+                            responseMimeType: "application/json",
+                            responseSchema: {
+                                type: "ARRAY",
+                                items: {
+                                    type: "OBJECT",
+                                    properties: {
+                                        gottesdienstId: { type: "STRING" },
+                                        einteilung: {
+                                            type: "ARRAY",
+                                            items: {
+                                                type: "OBJECT",
+                                                properties: {
+                                                    name: { type: "STRING" },
+                                                    aufgabe: { type: "STRING" }
+                                                },
+                                                required: ["name", "aufgabe"]
+                                            }
+                                        }
+                                    },
+                                    required: ["gottesdienstId", "einteilung"]
+                                }
+                            }
+                        }
+                    };
+
+                    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${vm.geminiModel}:generateContent?key=${vm.apiKey}`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(body)
+                    });
+                    const json = await res.json();
+                    if (json.error) throw new Error(json.error.message);
+
+                    const rawText = json.candidates[0].content.parts[0].text.replace(/^```json/, '').replace(/^```/, '').replace(/```$/, '').trim();
+                    const parsedArr = JSON.parse(rawText);
+                    const newPlan = {};
+                    (draft.gottesdienste || []).forEach(gd => { newPlan[gd.id] = []; });
+                    parsedArr.forEach(item => {
+                        if (item.gottesdienstId && Array.isArray(item.einteilung)) {
+                            newPlan[item.gottesdienstId] = item.einteilung.map(e => ({ name: e.name, aufgabe: e.aufgabe || "" }));
+                        }
+                    });
+
+                    updateDraft(prev => ({ ...prev, plan: newPlan }));
+                    vm.showToast("KI-Festtagsplan erfolgreich erstellt! Bitte prüfen und speichern.", "success");
+                } catch (e) {
+                    vm.showToast("KI-Anfrage fehlgeschlagen (" + e.message + "). Nutze fairen Fallback-Plan!", "error");
+                    generateFairPlanLocal();
+                } finally {
+                    setKiBusy(false);
+                }
+            };
+
+            // Manuelle Plan-Bearbeitung
+            const updatePlanEntryTask = (gdId, miniName, newTask) => {
+                updateDraft(prev => {
+                    const current = (prev.plan || {})[gdId] || [];
+                    return {
+                        ...prev,
+                        plan: {
+                            ...(prev.plan || {}),
+                            [gdId]: current.map(e => e.name === miniName ? { ...e, aufgabe: newTask } : e)
+                        }
+                    };
+                });
+            };
+
+            const removeMiniFromPlan = (gdId, miniName) => {
+                updateDraft(prev => {
+                    const current = (prev.plan || {})[gdId] || [];
+                    return {
+                        ...prev,
+                        plan: {
+                            ...(prev.plan || {}),
+                            [gdId]: current.filter(e => e.name !== miniName)
+                        }
+                    };
+                });
+            };
+
+            const addMiniToPlan = (gdId, miniName, defaultTask = "") => {
+                if (!miniName || !miniName.trim()) return;
+                updateDraft(prev => {
+                    const current = (prev.plan || {})[gdId] || [];
+                    if (current.some(e => e.name === miniName.trim())) return prev;
+                    return {
+                        ...prev,
+                        plan: {
+                            ...(prev.plan || {}),
+                            [gdId]: [...current, { name: miniName.trim(), aufgabe: defaultTask }]
+                        }
+                    };
+                });
+            };
+
+            // PDF-Export im Stil des normalen Messdienerplans
+            const exportFesttagsPDF = async () => {
+                if (!draft) return;
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+                let y = 12;
+                const margin = 20;
+
+                try {
+                    const img = new Image();
+                    img.crossOrigin = "Anonymous";
+                    img.src = 'icon.png';
+                    await new Promise((resolve, reject) => { img.onload = resolve; img.onerror = reject; });
+                    const canvas = document.createElement('canvas');
+                    canvas.width = img.width;
+                    canvas.height = img.height;
+                    canvas.getContext('2d').drawImage(img, 0, 0);
+                    doc.addImage(canvas.toDataURL('image/png'), 'PNG', 88, y, 34, 34);
+                    y += 48;
+                } catch (e) {
+                    y = 20;
+                }
+
+                doc.setFontSize(22);
+                doc.setFont("helvetica", "bold");
+                doc.text(`Messdienerplan: ${draft.titel}`, 105, y, { align: "center" });
+                y += 14;
+
+                for (const gd of (draft.gottesdienste || [])) {
+                    const list = (draft.plan || {})[gd.id] || [];
+                    const neededHeight = 16 + Math.max(list.length, 1) * 6.5;
+                    if (y + neededHeight > 275) {
+                        doc.addPage();
+                        y = 20;
+                    }
+                    doc.setFontSize(12);
+                    doc.setFont("helvetica", "bold");
+                    let t = (gd.uhrzeit || "").replace(/h/i, '').trim();
+                    if (t && !t.toLowerCase().endsWith("uhr")) t += " Uhr";
+                    const headerLine = [gd.wochentag, gd.datum, gd.anlass, t].filter(Boolean).join(" ");
+                    doc.text(headerLine, margin, y);
+                    y += 7;
+
+                    doc.setFont("helvetica", "normal");
+                    doc.setFontSize(11);
+                    if (list.length === 0) {
+                        doc.text("-", margin, y);
+                        y += 6;
+                    } else {
+                        for (const entry of list) {
+                            const line = (pdfMitAufgaben && entry.aufgabe) ? `${entry.name}  (${entry.aufgabe})` : entry.name;
+                            doc.text(line, margin + 2, y);
+                            y += 6;
+                        }
+                    }
+                    y += 5;
+                }
+
+                if (y > 260) { doc.addPage(); y = 20; }
+                y += 8;
+                doc.setFont("helvetica", "bold");
+                doc.setFontSize(11);
+                doc.text("Wer eingeteilt ist und nicht dienen kann, sucht sich bitte selbstständig eine Vertretung!", 105, y, { align: "center" });
+
+                const safeFile = (draft.titel || "Festtagsplan").replace(/[^a-zA-Z0-9äöüÄÖÜß_-]/g, '_');
+                doc.save(`Festtagsplan_${safeFile}.pdf`);
+                vm.showToast("PDF wurde heruntergeladen!", "success");
+            };
+
+            // Sichere Übernahme in Vormerkungen (Fetch-Before-Write, Mac-App-kompatibel!)
+            const handleUebernehmenAlsVormerkungen = async () => {
+                if (!draft || vormerkSaving) return;
+                const gdsMitPlan = (draft.gottesdienste || []).filter(gd => ((draft.plan || {})[gd.id] || []).length > 0);
+                if (gdsMitPlan.length === 0) {
+                    vm.showToast("Es sind noch keine Messdiener im Festtagsplan eingeteilt.", "error");
+                    return;
+                }
+                const ohneDatum = gdsMitPlan.filter(gd => !(gd.datum || "").trim());
+                if (ohneDatum.length > 0) {
+                    vm.showToast(`Bitte trage zuerst bei allen Gottesdiensten ein Datum ein (fehlt z. B. bei „${ohneDatum[0].anlass}“).`, "error");
+                    return;
+                }
+
+                setVormerkSaving(true);
+                try {
+                    // 1. Live-Stand von 'vormerkungen' abrufen (damit Pfarrbüro/Mac-App-Daten erhalten bleiben!)
+                    const fields = await vm.fetchRawDocFields('vormerkungen');
+                    let cloudVormerkungen = [];
+                    if (fields.vormerkungenJson?.stringValue) {
+                        cloudVormerkungen = JSON.parse(fields.vormerkungenJson.stringValue);
+                        if (!Array.isArray(cloudVormerkungen)) cloudVormerkungen = [];
+                    }
+
+                    // 2. Nur frühere Vormerkungen DIESER einen Umfrage ersetzen; alle anderen unangetastet lassen!
+                    const andereVormerkungen = cloudVormerkungen.filter(v => v.festtagsUmfrageId !== draft.id);
+                    const neueVormerkungen = gdsMitPlan.map(gd => ({
+                        id: crypto.randomUUID(),
+                        datum: gd.datum.trim(),
+                        wochentag: gd.wochentag || "Sonntag",
+                        uhrzeit: vm.normalizeTime(gd.uhrzeit || ""),
+                        anlass: gd.anlass || "Festgottesdienst",
+                        minis: ((draft.plan || {})[gd.id] || []).map(e => e.name),
+                        isFromPfarrbuero: false,
+                        festtagsUmfrageId: draft.id
+                    }));
+
+                    const merged = [...andereVormerkungen, ...neueVormerkungen];
+                    const ok = await vm.syncDoc('vormerkungen', {
+                        vormerkungenJson: { stringValue: JSON.stringify(merged) }
+                    });
+                    if (!ok) throw new Error("Sync fehlgeschlagen");
+
+                    if (hasUnsaved) {
+                        await saveDraftToCloud(null, true);
+                    }
+
+                    vm.setVormerkungen(merged);
+                    vm.showToast(`${neueVormerkungen.length} Gottesdienste sicher als Vormerkungen gespeichert!`, "success");
+                } catch (e) {
+                    vm.showToast("Fehler beim Übertragen in die Vormerkungen!", "error");
+                } finally {
+                    setVormerkSaving(false);
+                }
+            };
+
+            // Statistiken & Fairness-Zähler berechnen
+            const planEinsatzZaehler = {};
+            if (draft?.plan) {
+                Object.values(draft.plan).forEach(list => {
+                    (list || []).forEach(e => {
+                        planEinsatzZaehler[e.name] = (planEinsatzZaehler[e.name] || 0) + 1;
+                    });
+                });
+            }
+            const sortedFairnessList = Object.entries(planEinsatzZaehler).sort((a, b) => b[1] - a[1]);
+
+            const miniMeldungen = antworten.map(a => {
+                let ja = 0, evtl = 0, nein = 0;
+                (draft?.gottesdienste || []).forEach(gd => {
+                    const st = a.eintraege?.[gd.id]?.status;
+                    if (st === 'ja') ja++;
+                    else if (st === 'evtl') evtl++;
+                    else if (st === 'nein') nein++;
+                });
+                return { name: a.name, ja, evtl, nein, aktiv: ja + evtl, kommentar: a.kommentar, raw: a };
+            }).sort((a, b) => (b.ja * 10 + b.evtl) - (a.ja * 10 + a.evtl));
+
+            const respondedNamesSet = new Set(antworten.map(a => (a.name || "").toLowerCase()));
+            const fehlendeMinis = vm.alleMinis.filter(m => !respondedNamesSet.has(m.toLowerCase()));
+
+            return (
+                <div className="flex flex-col md:flex-row h-full w-full overflow-hidden">
+                    <MobileTopBar title="Festtage & Umfragen" />
+
+                    {/* LINKE SPALTE: UMFRAGEN-LISTE */}
+                    <div className={`${selectedId ? 'hidden md:flex' : 'flex'} w-full md:w-[300px] lg:w-[320px] bg-white border-r border-gray-200 flex-col h-full z-10 shrink-0`}>
+                        <div className="p-4 md:p-6 border-b border-gray-100">
+                            <div className="flex justify-between items-center mb-3">
+                                <h2 className="text-xl font-bold text-gray-900">Festtage</h2>
+                                <button onClick={() => setShowVorlageModal(true)} className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-3.5 py-2 rounded-lg text-sm shadow-sm transition flex items-center">
+                                    <i className="fa-solid fa-plus mr-1.5"></i>Neu
+                                </button>
+                            </div>
+                            <p className="text-xs text-gray-400">Umfragen & Sonderpläne ohne Gruppen (Weihnachten, Ostern, Prozessionen).</p>
+                        </div>
+
+                        <div className="flex-1 overflow-y-auto p-3 space-y-2">
+                            {loadingList ? (
+                                <div className="text-center py-8 text-gray-400 text-sm"><i className="fa-solid fa-circle-notch fa-spin mr-2"></i>Lade Umfragen...</div>
+                            ) : umfragen.length === 0 ? (
+                                <div className="text-center p-6 bg-gray-50 border border-dashed border-gray-200 rounded-xl text-gray-400 text-sm">
+                                    Noch keine Festtagsumfragen erstellt. Tippe oben auf <strong>+ Neu</strong>.
+                                </div>
+                            ) : (
+                                umfragen.map(u => (
+                                    <button
+                                        key={u.id}
+                                        onClick={() => setSelectedId(u.id)}
+                                        className={`w-full text-left p-4 rounded-xl border transition ${selectedId === u.id ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'bg-gray-50 md:bg-white border-gray-200 hover:bg-indigo-50/40 text-gray-800'}`}
+                                    >
+                                        <div className="flex items-center justify-between gap-2 mb-1">
+                                            <span className="font-bold truncate">{u.titel}</span>
+                                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${u.aktiv ? (selectedId === u.id ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-700') : (selectedId === u.id ? 'bg-black/20 text-white' : 'bg-gray-200 text-gray-600')}`}>
+                                                {u.aktiv ? 'Offen' : 'Geschlossen'}
+                                            </span>
+                                        </div>
+                                        <div className={`text-xs ${selectedId === u.id ? 'text-indigo-100' : 'text-gray-400'}`}>
+                                            {(u.gottesdienste || []).length} Gottesdienste
+                                        </div>
+                                    </button>
+                                ))
+                            )}
+                        </div>
+                    </div>
+
+                    {/* RECHTE SPALTE: DETAILANSICHT MIT 4 REITER-TABS */}
+                    <div className={`${!selectedId ? 'hidden md:flex' : 'flex'} flex-1 flex-col bg-gray-50/60 overflow-hidden`}>
+                        {!draft ? (
+                            <div className="flex-1 flex flex-col items-center justify-center text-gray-400 p-8 text-center">
+                                <i className="fa-solid fa-star text-6xl mb-4 opacity-30 text-indigo-400"></i>
+                                <p className="text-lg font-semibold text-gray-500">Wähle eine Festtagsumfrage oder erstelle eine neue</p>
+                                <button onClick={() => setShowVorlageModal(true)} className="mt-4 bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-5 py-2.5 rounded-xl shadow-sm transition">
+                                    <i className="fa-solid fa-plus mr-2"></i>Neue Festtagsumfrage anlegen
+                                </button>
+                            </div>
+                        ) : (
+                            <>
+                                {/* Header & Tab-Leiste */}
+                                <div className="bg-white border-b border-gray-200 px-4 md:px-8 pt-4 pb-0 shrink-0">
+                                    <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                                        <div className="flex items-center space-x-3">
+                                            <button onClick={() => setSelectedId(null)} className="md:hidden text-indigo-600 font-bold text-sm flex items-center">
+                                                <i className="fa-solid fa-chevron-left mr-1"></i> Liste
+                                            </button>
+                                            <h1 className="text-xl md:text-2xl font-black text-gray-900 truncate max-w-[240px] md:max-w-md">{draft.titel}</h1>
+                                            {hasUnsaved && <span className="text-[11px] font-bold bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-full">Ungespeichert</span>}
+                                        </div>
+                                        <div className="flex items-center space-x-2">
+                                            <button
+                                                onClick={() => saveDraftToCloud()}
+                                                disabled={saving}
+                                                className={`px-4 py-2 rounded-xl text-sm font-bold transition shadow-sm flex items-center ${hasUnsaved ? 'bg-indigo-600 hover:bg-indigo-700 text-white' : 'bg-gray-100 hover:bg-gray-200 text-gray-700'}`}
+                                            >
+                                                {saving ? <i className="fa-solid fa-circle-notch fa-spin mr-2"></i> : <i className="fa-solid fa-floppy-disk mr-2"></i>}
+                                                Speichern
+                                            </button>
+                                            <button onClick={() => handleDeleteUmfrage(draft)} className="p-2 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition" title="Umfrage löschen">
+                                                <i className="fa-solid fa-trash"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <div className="flex space-x-1 md:space-x-2 overflow-x-auto">
+                                        {[
+                                            { id: 'editor', label: 'Gottesdienste & Link', icon: 'fa-sliders' },
+                                            { id: 'auswertung', label: `Auswertung (${antworten.length})`, icon: 'fa-chart-bar' },
+                                            { id: 'plan', label: 'Festtagsplan & KI', icon: 'fa-wand-magic-sparkles' },
+                                            { id: 'export', label: 'PDF & Vormerkungen', icon: 'fa-file-export' }
+                                        ].map(t => (
+                                            <button
+                                                key={t.id}
+                                                onClick={() => { setSubTab(t.id); if (t.id === 'auswertung' || t.id === 'plan') loadAntworten(draft.id); }}
+                                                className={`px-3 md:px-4 py-2.5 text-xs md:text-sm font-bold border-b-2 transition whitespace-nowrap flex items-center space-x-2 ${subTab === t.id ? 'border-indigo-600 text-indigo-600' : 'border-transparent text-gray-500 hover:text-gray-800'}`}
+                                            >
+                                                <i className={`fa-solid ${t.icon}`}></i>
+                                                <span>{t.label}</span>
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                {/* TAB-INHALT */}
+                                <div className="flex-1 overflow-y-auto p-4 md:p-8">
+                                    <div className="max-w-5xl mx-auto pb-16">
+
+                                        {/* ===== TAB 1: EDITOR & LINK ===== */}
+                                        {subTab === 'editor' && (
+                                            <div className="space-y-6">
+                                                {/* Link-Sharing Karte */}
+                                                <div className="bg-indigo-600 text-white rounded-2xl p-5 md:p-6 shadow-md">
+                                                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                                                        <div>
+                                                            <div className="text-xs font-bold uppercase tracking-wider text-indigo-200 mb-1">Direktlink für Eltern & Messdiener</div>
+                                                            <div className="text-xs md:text-sm font-mono bg-white/15 px-3 py-2 rounded-lg break-all select-all">{getShareUrl(draft.id)}</div>
+                                                        </div>
+                                                        <div className="flex flex-wrap gap-2 shrink-0">
+                                                            <button onClick={() => copyShareUrl(draft.id)} className="bg-white text-indigo-700 hover:bg-indigo-50 font-bold px-4 py-2.5 rounded-xl text-xs md:text-sm transition flex items-center">
+                                                                <i className="fa-solid fa-copy mr-2"></i>Link kopieren
+                                                            </button>
+                                                            <a
+                                                                href={`https://wa.me/?text=${encodeURIComponent(`Hallo zusammen! Bitte tragt euch hier für ${draft.titel} ein, wann ihr dienen könnt: ${getShareUrl(draft.id)}`)}`}
+                                                                target="_blank"
+                                                                rel="noopener noreferrer"
+                                                                className="bg-emerald-500 hover:bg-emerald-600 text-white font-bold px-4 py-2.5 rounded-xl text-xs md:text-sm transition flex items-center"
+                                                            >
+                                                                <i className="fa-brands fa-whatsapp mr-2 text-base"></i>WhatsApp
+                                                            </a>
+                                                            <button
+                                                                onClick={async () => {
+                                                                    if (hasUnsaved) await saveDraftToCloud(null, true);
+                                                                    vm.setActiveUmfrageId(draft.id);
+                                                                    vm.navigateToLegal('festtags_umfrage');
+                                                                }}
+                                                                className="bg-indigo-800 hover:bg-indigo-900 text-white font-bold px-4 py-2.5 rounded-xl text-xs md:text-sm transition flex items-center"
+                                                            >
+                                                                <i className="fa-solid fa-eye mr-2"></i>Vorschau
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                {/* Allgemeine Umfrage-Einstellungen */}
+                                                <div className="bg-white rounded-2xl border border-gray-200 p-5 md:p-6 shadow-sm space-y-4">
+                                                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                                                        <div className="flex-1">
+                                                            <label className="block text-xs font-bold text-gray-400 uppercase mb-1">Titel der Umfrage</label>
+                                                            <input
+                                                                type="text"
+                                                                value={draft.titel}
+                                                                onChange={e => updateDraft({ ...draft, titel: e.target.value })}
+                                                                className="w-full text-xl font-black text-gray-900 border-b border-gray-200 focus:border-indigo-500 pb-1 bg-transparent"
+                                                            />
+                                                        </div>
+                                                        <div className="flex items-center space-x-3 bg-gray-50 px-4 py-2.5 rounded-xl border border-gray-200">
+                                                            <span className="text-xs font-bold text-gray-600">Status:</span>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => updateDraft({ ...draft, aktiv: !draft.aktiv })}
+                                                                className={`px-3 py-1 rounded-lg text-xs font-bold transition ${draft.aktiv ? 'bg-emerald-500 text-white' : 'bg-gray-400 text-white'}`}
+                                                            >
+                                                                {draft.aktiv ? 'Offen für Eltern' : 'Geschlossen'}
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                    <div>
+                                                        <label className="block text-xs font-bold text-gray-400 uppercase mb-1">Begrüßungstext für Eltern</label>
+                                                        <textarea
+                                                            rows="2"
+                                                            value={draft.beschreibung || ""}
+                                                            onChange={e => updateDraft({ ...draft, beschreibung: e.target.value })}
+                                                            className="w-full border border-gray-200 rounded-xl p-3 text-sm text-gray-700 focus:border-indigo-500"
+                                                        ></textarea>
+                                                    </div>
+                                                </div>
+
+                                                {/* Gottesdienste-Liste (vollständig bearbeitbar) */}
+                                                <div className="flex items-center justify-between">
+                                                    <h2 className="text-lg font-black text-gray-900">Gottesdienste & Aufgaben ({(draft.gottesdienste || []).length})</h2>
+                                                    <button onClick={addGottesdienst} className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-4 py-2 rounded-xl text-sm shadow-sm transition flex items-center">
+                                                        <i className="fa-solid fa-plus mr-2"></i>Gottesdienst hinzufügen
+                                                    </button>
+                                                </div>
+
+                                                <div className="space-y-4">
+                                                    {(draft.gottesdienste || []).map((gd, idx) => (
+                                                        <div key={gd.id} className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
+                                                            <div className="flex items-center justify-between mb-4 pb-3 border-b border-gray-100">
+                                                                <div className="flex items-center space-x-2">
+                                                                    <span className="w-7 h-7 rounded-full bg-indigo-50 text-indigo-600 font-black text-xs flex items-center justify-center">{idx + 1}</span>
+                                                                    <span className="font-bold text-gray-800">{gd.anlass || "Unbenannt"}</span>
+                                                                </div>
+                                                                <div className="flex items-center space-x-1">
+                                                                    <button onClick={() => moveGd(idx, -1)} disabled={idx === 0} className="p-1.5 text-gray-400 hover:text-gray-700 disabled:opacity-30" title="Nach oben"><i className="fa-solid fa-arrow-up"></i></button>
+                                                                    <button onClick={() => moveGd(idx, 1)} disabled={idx === draft.gottesdienste.length - 1} className="p-1.5 text-gray-400 hover:text-gray-700 disabled:opacity-30" title="Nach unten"><i className="fa-solid fa-arrow-down"></i></button>
+                                                                    <button onClick={() => removeGd(gd.id)} className="p-1.5 text-red-400 hover:text-red-600 ml-2" title="Entfernen"><i className="fa-solid fa-trash"></i></button>
+                                                                </div>
+                                                            </div>
+
+                                                            <div className="grid grid-cols-1 md:grid-cols-12 gap-3 mb-4">
+                                                                <div className="md:col-span-3">
+                                                                    <label className="block text-[11px] font-bold text-gray-400 uppercase mb-1">Anlass / Name</label>
+                                                                    <input type="text" value={gd.anlass} onChange={e => updateGdField(gd.id, 'anlass', e.target.value)} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm font-semibold focus:border-indigo-500" />
+                                                                </div>
+                                                                <div className="md:col-span-3">
+                                                                    <label className="block text-[11px] font-bold text-gray-400 uppercase mb-1">Datum</label>
+                                                                    <input
+                                                                        type="date"
+                                                                        value={germanToIsoDate(gd.datum)}
+                                                                        onChange={e => {
+                                                                            const conv = isoToGermanDate(e.target.value);
+                                                                            updateDraft(prev => ({
+                                                                                ...prev,
+                                                                                gottesdienste: prev.gottesdienste.map(x => x.id === gd.id ? { ...x, datum: conv.datum, wochentag: conv.wochentag || x.wochentag } : x)
+                                                                            }));
+                                                                        }}
+                                                                        className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:border-indigo-500"
+                                                                    />
+                                                                </div>
+                                                                <div className="md:col-span-2">
+                                                                    <label className="block text-[11px] font-bold text-gray-400 uppercase mb-1">Wochentag</label>
+                                                                    <input type="text" value={gd.wochentag} onChange={e => updateGdField(gd.id, 'wochentag', e.target.value)} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:border-indigo-500" />
+                                                                </div>
+                                                                <div className="md:col-span-2">
+                                                                    <label className="block text-[11px] font-bold text-gray-400 uppercase mb-1">Uhrzeit</label>
+                                                                    <input type="text" value={gd.uhrzeit} onChange={e => updateGdField(gd.id, 'uhrzeit', e.target.value)} placeholder="17.00" className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:border-indigo-500" />
+                                                                </div>
+                                                                <div className="md:col-span-2">
+                                                                    <label className="block text-[11px] font-bold text-gray-400 uppercase mb-1">Benötigte Minis</label>
+                                                                    <div className="flex items-center border border-gray-200 rounded-lg overflow-hidden">
+                                                                        <button type="button" onClick={() => updateGdField(gd.id, 'bedarf', Math.max(1, (parseInt(gd.bedarf, 10) || 1) - 1))} className="px-2.5 py-2 bg-gray-50 hover:bg-gray-100 font-bold text-gray-600">-</button>
+                                                                        <input type="number" min="1" max="30" value={gd.bedarf} onChange={e => updateGdField(gd.id, 'bedarf', Math.max(1, parseInt(e.target.value, 10) || 1))} className="w-full text-center font-bold text-sm py-2 outline-none" />
+                                                                        <button type="button" onClick={() => updateGdField(gd.id, 'bedarf', Math.min(30, (parseInt(gd.bedarf, 10) || 1) + 1))} className="px-2.5 py-2 bg-gray-50 hover:bg-gray-100 font-bold text-gray-600">+</button>
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+
+                                                            <div className="mb-4">
+                                                                <label className="block text-[11px] font-bold text-gray-400 uppercase mb-1">Optionaler Hinweis (wird Eltern angezeigt)</label>
+                                                                <input type="text" value={gd.hinweis || ""} onChange={e => updateGdField(gd.id, 'hinweis', e.target.value)} placeholder="z. B. Großer Einzug, bitte 20 Min. vorher da sein..." className="w-full border border-gray-200 rounded-lg px-3 py-1.5 text-xs text-gray-600 focus:border-indigo-500" />
+                                                            </div>
+
+                                                            {/* Aufgaben-Manager pro Gottesdienst */}
+                                                            <div className="bg-gray-50 rounded-xl p-3.5 border border-gray-100">
+                                                                <div className="flex items-center justify-between mb-2">
+                                                                    <label className="text-[11px] font-bold text-gray-500 uppercase">Wählbare Aufgaben für diesen Gottesdienst</label>
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => setExpandedQuickTasks(prev => ({ ...prev, [gd.id]: !prev[gd.id] }))}
+                                                                        className="text-xs text-indigo-600 font-bold hover:underline"
+                                                                    >
+                                                                        {expandedQuickTasks[gd.id] ? "Vorschläge ausblenden" : "+ Schnell-Vorschläge"}
+                                                                    </button>
+                                                                </div>
+                                                                <div className="flex flex-wrap gap-1.5 mb-3">
+                                                                    {(gd.aufgaben || []).map(aufg => (
+                                                                        <span key={aufg} className="inline-flex items-center bg-white border border-indigo-200 text-indigo-800 text-xs font-bold px-2.5 py-1 rounded-lg">
+                                                                            {aufg}
+                                                                            <button type="button" onClick={() => removeAufgabeFromGd(gd.id, aufg)} className="ml-2 text-red-400 hover:text-red-600"><i className="fa-solid fa-xmark"></i></button>
+                                                                        </span>
+                                                                    ))}
+                                                                    {(gd.aufgaben || []).length === 0 && <span className="text-xs text-gray-400 italic">Keine speziellen Aufgaben hinterlegt.</span>}
+                                                                </div>
+                                                                <div className="flex space-x-2">
+                                                                    <input
+                                                                        type="text"
+                                                                        value={newAufgabeInputs[gd.id] || ""}
+                                                                        onChange={e => setNewAufgabeInputs(prev => ({ ...prev, [gd.id]: e.target.value }))}
+                                                                        onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addAufgabeToGd(gd.id, newAufgabeInputs[gd.id]); } }}
+                                                                        placeholder="Neue eigene Aufgabe eintippen..."
+                                                                        className="flex-1 bg-white border border-gray-200 rounded-lg px-3 py-1.5 text-xs outline-none focus:border-indigo-500"
+                                                                    />
+                                                                    <button type="button" onClick={() => addAufgabeToGd(gd.id, newAufgabeInputs[gd.id])} className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-3.5 py-1.5 rounded-lg transition">
+                                                                        + Hinzufügen
+                                                                    </button>
+                                                                </div>
+                                                                {expandedQuickTasks[gd.id] && (
+                                                                    <div className="mt-3 pt-2.5 border-t border-gray-200 flex flex-wrap gap-1.5">
+                                                                        {SCHNELL_AUFGABEN.filter(a => !(gd.aufgaben || []).includes(a)).map(a => (
+                                                                            <button key={a} type="button" onClick={() => addAufgabeToGd(gd.id, a)} className="text-[11px] bg-white hover:bg-indigo-50 border border-gray-200 text-gray-600 hover:text-indigo-700 px-2 py-1 rounded-md transition">
+                                                                                + {a}
+                                                                            </button>
+                                                                        ))}
+                                                                    </div>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {/* ===== TAB 2: AUSWERTUNG & GRAFIKEN ===== */}
+                                        {subTab === 'auswertung' && (
+                                            <div className="space-y-6">
+                                                <div className="flex justify-between items-center">
+                                                    <h2 className="text-lg font-black text-gray-900">Live-Auswertung & Grafiken</h2>
+                                                    <button onClick={() => loadAntworten(draft.id)} className="bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 text-xs font-bold px-3.5 py-2 rounded-xl transition flex items-center">
+                                                        <i className="fa-solid fa-rotate mr-2"></i>Aktualisieren
+                                                    </button>
+                                                </div>
+
+                                                {/* KPI-Karten */}
+                                                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
+                                                    <div className="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm">
+                                                        <div className="text-xs font-bold text-gray-400 uppercase">Rückmeldungen</div>
+                                                        <div className="text-3xl font-black text-indigo-600 mt-1">{antworten.length}</div>
+                                                        <div className="text-[11px] text-gray-400 mt-0.5">von {vm.alleMinis.length} Messdienern</div>
+                                                    </div>
+                                                    <div className="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm">
+                                                        <div className="text-xs font-bold text-gray-400 uppercase">Gesamtbedarf</div>
+                                                        <div className="text-3xl font-black text-gray-900 mt-1">{(draft.gottesdienste || []).reduce((s, g) => s + (parseInt(g.bedarf, 10) || 4), 0)}</div>
+                                                        <div className="text-[11px] text-gray-400 mt-0.5">Einsätze insgesamt</div>
+                                                    </div>
+                                                    <div className="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm">
+                                                        <div className="text-xs font-bold text-emerald-600 uppercase">Grüne Ampeln</div>
+                                                        <div className="text-3xl font-black text-emerald-600 mt-1">
+                                                            {(draft.gottesdienste || []).filter(gd => getAmpelStatus(gd.id, gd.bedarf, antworten).farbe === 'green').length}
+                                                        </div>
+                                                        <div className="text-[11px] text-gray-400 mt-0.5">gut besetzt</div>
+                                                    </div>
+                                                    <div className="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm">
+                                                        <div className="text-xs font-bold text-red-500 uppercase">Rote Ampeln</div>
+                                                        <div className="text-3xl font-black text-red-500 mt-1">
+                                                            {(draft.gottesdienste || []).filter(gd => getAmpelStatus(gd.id, gd.bedarf, antworten).farbe === 'red').length}
+                                                        </div>
+                                                        <div className="text-[11px] text-gray-400 mt-0.5">noch viele gesucht</div>
+                                                    </div>
+                                                </div>
+
+                                                {/* GRAFIK 1: Beliebtheit pro Gottesdienst */}
+                                                <div className="bg-white rounded-2xl border border-gray-200 p-5 md:p-6 shadow-sm">
+                                                    <h3 className="font-bold text-gray-900 mb-1">Beliebtheit & Bedarfsdeckung pro Gottesdienst</h3>
+                                                    <p className="text-xs text-gray-400 mb-5">Grün = Ja • Gelb = Wenn nötig • Rot = Verhindert</p>
+                                                    <div className="space-y-4">
+                                                        {(draft.gottesdienste || []).map(gd => {
+                                                            const ja = antworten.filter(a => a.eintraege?.[gd.id]?.status === 'ja').length;
+                                                            const evtl = antworten.filter(a => a.eintraege?.[gd.id]?.status === 'evtl').length;
+                                                            const nein = antworten.filter(a => a.eintraege?.[gd.id]?.status === 'nein').length;
+                                                            const total = Math.max(1, ja + evtl + nein);
+                                                            const ampel = getAmpelStatus(gd.id, gd.bedarf, antworten);
+                                                            return (
+                                                                <div key={gd.id} className="space-y-1.5">
+                                                                    <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                                                                        <div className="flex items-center space-x-2">
+                                                                            <span className={`w-3 h-3 rounded-full ${ampel.dot}`}></span>
+                                                                            <span className="font-bold text-gray-800">{gd.anlass}</span>
+                                                                            <span className="text-xs text-gray-400">{gd.datum} {gd.uhrzeit ? `• ${gd.uhrzeit}` : ""}</span>
+                                                                        </div>
+                                                                        <div className="text-xs font-bold text-gray-600">
+                                                                            <span className="text-emerald-600">{ja} Ja</span> • <span className="text-amber-600">{evtl} Evtl.</span> • <span className="text-red-500">{nein} Nein</span>
+                                                                            <span className="ml-2 bg-gray-100 px-2 py-0.5 rounded text-gray-700">Bedarf: {gd.bedarf}</span>
+                                                                        </div>
+                                                                    </div>
+                                                                    <div className="w-full h-4 bg-gray-100 rounded-full overflow-hidden flex">
+                                                                        <div style={{ width: `${(ja / total) * 100}%` }} className="bg-emerald-500 h-full transition-all" title={`Ja: ${ja}`}></div>
+                                                                        <div style={{ width: `${(evtl / total) * 100}%` }} className="bg-amber-400 h-full transition-all" title={`Evtl.: ${evtl}`}></div>
+                                                                        <div style={{ width: `${(nein / total) * 100}%` }} className="bg-red-300 h-full transition-all" title={`Nein: ${nein}`}></div>
+                                                                    </div>
+                                                                </div>
+                                                            );
+                                                        })}
+                                                    </div>
+                                                </div>
+
+                                                {/* GRAFIK 2: Messdiener-Beteiligung */}
+                                                <div className="bg-white rounded-2xl border border-gray-200 p-5 md:p-6 shadow-sm">
+                                                    <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                                                        <div>
+                                                            <h3 className="font-bold text-gray-900">Verfügbarkeit pro Messdiener</h3>
+                                                            <p className="text-xs text-gray-400">Wie oft hat sich jeder Messdiener mit „Ja“ oder „Wenn nötig“ eingetragen?</p>
+                                                        </div>
+                                                        <button onClick={() => setShowNonResponders(!showNonResponders)} className="text-xs font-bold text-indigo-600 hover:underline">
+                                                            {showNonResponders ? "Ausblenden" : `Noch nicht geantwortet (${fehlendeMinis.length})`}
+                                                        </button>
+                                                    </div>
+
+                                                    {showNonResponders && (
+                                                        <div className="mb-5 p-3.5 bg-gray-50 rounded-xl border border-gray-200">
+                                                            <div className="text-xs font-bold text-gray-500 mb-2">Noch keine Rückmeldung von:</div>
+                                                            <div className="flex flex-wrap gap-1.5">
+                                                                {fehlendeMinis.length === 0 ? <span className="text-xs text-emerald-600 font-bold">Alle haben geantwortet!</span> : fehlendeMinis.map(m => (
+                                                                    <span key={m} className="text-xs bg-white border border-gray-200 px-2.5 py-1 rounded-lg text-gray-600">{m}</span>
+                                                                ))}
+                                                            </div>
+                                                        </div>
+                                                    )}
+
+                                                    {miniMeldungen.length === 0 ? (
+                                                        <p className="text-sm text-gray-400 italic">Noch keine Rückmeldungen eingegangen.</p>
+                                                    ) : (
+                                                        <div className="space-y-2.5">
+                                                            {miniMeldungen.map(m => {
+                                                                const maxGds = Math.max(1, (draft.gottesdienste || []).length);
+                                                                return (
+                                                                    <div key={m.name} className="flex items-center space-x-3 text-sm">
+                                                                        <div className="w-32 md:w-44 font-semibold text-gray-800 truncate">{m.name}</div>
+                                                                        <div className="flex-1 h-3.5 bg-gray-100 rounded-full overflow-hidden flex">
+                                                                            <div style={{ width: `${(m.ja / maxGds) * 100}%` }} className="bg-indigo-600 h-full"></div>
+                                                                            <div style={{ width: `${(m.evtl / maxGds) * 100}%` }} className="bg-amber-400 h-full"></div>
+                                                                        </div>
+                                                                        <div className="w-24 text-right text-xs font-bold text-gray-600 shrink-0">
+                                                                            {m.ja} Ja{m.evtl > 0 ? ` / ${m.evtl} Ev.` : ""}
+                                                                        </div>
+                                                                    </div>
+                                                                );
+                                                            })}
+                                                        </div>
+                                                    )}
+                                                </div>
+
+                                                {/* DETAIL-TABELLE ALLER RÜCKMELDUNGEN */}
+                                                <div className="bg-white rounded-2xl border border-gray-200 p-5 md:p-6 shadow-sm">
+                                                    <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                                                        <h3 className="font-bold text-gray-900">Einzelne Rückmeldungen & Aufgabenwünsche</h3>
+                                                        <select value={filterGdId} onChange={e => setFilterGdId(e.target.value)} className="border border-gray-300 rounded-lg px-3 py-1.5 text-xs font-bold text-gray-700 bg-white">
+                                                            <option value="alle">Alle Gottesdienste</option>
+                                                            {(draft.gottesdienste || []).map(gd => <option key={gd.id} value={gd.id}>{gd.anlass}</option>)}
+                                                        </select>
+                                                    </div>
+
+                                                    {antworten.length === 0 ? (
+                                                        <p className="text-sm text-gray-400 italic">Noch keine Einträge vorhanden.</p>
+                                                    ) : (
+                                                        <div className="divide-y divide-gray-100">
+                                                            {antworten.map(ant => (
+                                                                <div key={ant._fieldKey || ant.name} className="py-4">
+                                                                    <div className="flex items-center justify-between mb-2">
+                                                                        <div>
+                                                                            <span className="font-bold text-gray-900 text-base">{ant.name}</span>
+                                                                            {ant.kommentar && <p className="text-xs text-indigo-700 bg-indigo-50 inline-block ml-2 px-2 py-0.5 rounded-md"><i className="fa-regular fa-comment mr-1"></i>{ant.kommentar}</p>}
+                                                                        </div>
+                                                                        <button
+                                                                            onClick={() => vm.showConfirm("Antwort löschen?", `Rückmeldung von ${ant.name} wirklich löschen?`, async () => {
+                                                                                const ok = await vm.deleteDocField('festtagsAntworten', ant._fieldKey);
+                                                                                if (ok) {
+                                                                                    setAntworten(prev => prev.filter(x => x._fieldKey !== ant._fieldKey));
+                                                                                    vm.showToast("Rückmeldung entfernt.", "success");
+                                                                                }
+                                                                            })}
+                                                                            className="text-gray-300 hover:text-red-500 p-1"
+                                                                            title="Antwort löschen"
+                                                                        >
+                                                                            <i className="fa-solid fa-trash text-xs"></i>
+                                                                        </button>
+                                                                    </div>
+                                                                    <div className="flex flex-wrap gap-2">
+                                                                        {(draft.gottesdienste || []).filter(gd => filterGdId === 'alle' || gd.id === filterGdId).map(gd => {
+                                                                            const ent = ant.eintraege?.[gd.id];
+                                                                            if (!ent) return null;
+                                                                            const cls = ent.status === 'ja' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : ent.status === 'evtl' ? 'bg-amber-50 border-amber-200 text-amber-800' : 'bg-gray-50 border-gray-200 text-gray-400';
+                                                                            return (
+                                                                                <div key={gd.id} className={`text-xs px-2.5 py-1.5 rounded-lg border ${cls}`}>
+                                                                                    <span className="font-bold">{gd.anlass}:</span> {ent.status === 'ja' ? 'Ja' : ent.status === 'evtl' ? 'Wenn nötig' : 'Nein'}
+                                                                                    {(ent.aufgaben || []).length > 0 && <span className="ml-1 opacity-80">({ent.aufgaben.join(', ')})</span>}
+                                                                                </div>
+                                                                            );
+                                                                        })}
+                                                                    </div>
+                                                                </div>
+                                                            ))}
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {/* ===== TAB 3: FESTTAGSPLAN & KI ===== */}
+                                        {subTab === 'plan' && (
+                                            <div className="space-y-6">
+                                                {/* Generator-Steuerung */}
+                                                <div className="bg-white rounded-2xl border border-gray-200 p-5 md:p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+                                                    <div>
+                                                        <h2 className="text-lg font-black text-gray-900">Automatische & faire Einteilung</h2>
+                                                        <p className="text-xs text-gray-500 mt-0.5">Die KI achtet darauf, dass möglichst alle drankommen, ähnlich oft dienen und Wunsch-Aufgaben erfüllt werden.</p>
+                                                    </div>
+                                                    <div className="flex flex-wrap gap-2 shrink-0">
+                                                        <button
+                                                            onClick={generatePlanWithKI}
+                                                            disabled={kiBusy}
+                                                            className="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-bold px-4 py-2.5 rounded-xl text-sm shadow-sm transition flex items-center"
+                                                        >
+                                                            {kiBusy ? <i className="fa-solid fa-circle-notch fa-spin mr-2"></i> : <i className="fa-solid fa-wand-magic-sparkles mr-2"></i>}
+                                                            {kiBusy ? "KI plant..." : "Mit KI generieren"}
+                                                        </button>
+                                                        <button
+                                                            onClick={generateFairPlanLocal}
+                                                            disabled={kiBusy}
+                                                            className="bg-gray-100 hover:bg-gray-200 text-gray-800 font-bold px-4 py-2.5 rounded-xl text-sm transition flex items-center"
+                                                        >
+                                                            <i className="fa-solid fa-scale-balanced mr-2 text-indigo-600"></i>Fairer Schnell-Plan
+                                                        </button>
+                                                    </div>
+                                                </div>
+
+                                                {/* Fairness-Check-Leiste */}
+                                                {sortedFairnessList.length > 0 && (
+                                                    <div className="bg-white rounded-2xl border border-gray-200 p-4 shadow-sm">
+                                                        <div className="text-xs font-bold text-gray-400 uppercase mb-2.5">Fairness-Check (Einsätze pro Messdiener im Plan)</div>
+                                                        <div className="flex flex-wrap gap-2">
+                                                            {sortedFairnessList.map(([mName, count]) => (
+                                                                <span key={mName} className={`text-xs font-bold px-3 py-1 rounded-full border ${count >= 3 ? 'bg-amber-50 border-amber-300 text-amber-800' : 'bg-indigo-50 border-indigo-200 text-indigo-800'}`}>
+                                                                    {mName}: {count}×
+                                                                </span>
+                                                            ))}
+                                                        </div>
+                                                    </div>
+                                                )}
+
+                                                {/* Gottesdienst-Karten mit manueller Bearbeitung */}
+                                                <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                                                    {(draft.gottesdienste || []).map(gd => {
+                                                        const assigned = (draft.plan || {})[gd.id] || [];
+                                                        const need = parseInt(gd.bedarf, 10) || 4;
+                                                        return (
+                                                            <div key={gd.id} className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm flex flex-col">
+                                                                <div className="flex items-start justify-between mb-3 pb-3 border-b border-gray-100">
+                                                                    <div>
+                                                                        <div className="text-xs font-bold text-indigo-600">{gd.wochentag}{gd.datum ? `, ${gd.datum}` : ""} {gd.uhrzeit ? `• ${gd.uhrzeit} Uhr` : ""}</div>
+                                                                        <h3 className="text-lg font-black text-gray-900">{gd.anlass}</h3>
+                                                                    </div>
+                                                                    <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${assigned.length >= need ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}`}>
+                                                                        {assigned.length} / {need}
+                                                                    </span>
+                                                                </div>
+
+                                                                <div className="space-y-2 mb-4 flex-1">
+                                                                    {assigned.length === 0 ? (
+                                                                        <p className="text-xs text-gray-400 italic py-3">Noch niemand eingeteilt.</p>
+                                                                    ) : (
+                                                                        assigned.map(entry => (
+                                                                            <div key={entry.name} className="flex items-center gap-2 bg-gray-50 p-2.5 rounded-xl border border-gray-100">
+                                                                                <span className="font-bold text-sm text-gray-800 w-32 truncate">{entry.name}</span>
+                                                                                <input
+                                                                                    type="text"
+                                                                                    list={`tasks-${gd.id}`}
+                                                                                    value={entry.aufgabe || ""}
+                                                                                    onChange={e => updatePlanEntryTask(gd.id, entry.name, e.target.value)}
+                                                                                    placeholder="Aufgabe..."
+                                                                                    className="flex-1 bg-white border border-gray-200 rounded-lg px-2.5 py-1 text-xs font-medium focus:border-indigo-500"
+                                                                                />
+                                                                                <button onClick={() => removeMiniFromPlan(gd.id, entry.name)} className="text-red-400 hover:text-red-600 p-1">
+                                                                                    <i className="fa-solid fa-xmark"></i>
+                                                                                </button>
+                                                                            </div>
+                                                                        ))
+                                                                    )}
+                                                                    <datalist id={`tasks-${gd.id}`}>
+                                                                        {(gd.aufgaben || []).map(a => <option key={a} value={a} />)}
+                                                                    </datalist>
+                                                                </div>
+
+                                                                <button
+                                                                    onClick={() => { setAddMiniModalGd(gd); setCustomMiniName(""); }}
+                                                                    className="w-full py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs rounded-xl transition"
+                                                                >
+                                                                    <i className="fa-solid fa-user-plus mr-1.5"></i>Messdiener hinzufügen
+                                                                </button>
+                                                            </div>
+                                                        );
+                                                    })}
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {/* ===== TAB 4: PDF & VORMERKUNGEN ===== */}
+                                        {subTab === 'export' && (
+                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                                {/* PDF Export Box */}
+                                                <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm flex flex-col justify-between">
+                                                    <div>
+                                                        <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center text-2xl mb-4">
+                                                            <i className="fa-solid fa-file-pdf"></i>
+                                                        </div>
+                                                        <h3 className="text-xl font-black text-gray-900 mb-2">Festtagsplan als PDF</h3>
+                                                        <p className="text-sm text-gray-500 mb-5 leading-relaxed">
+                                                            Exportiert den fertigen Festtagsplan im vertrauten Design des normalen Messdienerplans (mit Logo und Vertretungshinweis).
+                                                        </p>
+                                                        <label className="flex items-center space-x-2.5 text-sm font-semibold text-gray-700 mb-6 cursor-pointer">
+                                                            <input type="checkbox" checked={pdfMitAufgaben} onChange={e => setPdfMitAufgaben(e.target.checked)} className="w-4 h-4 accent-indigo-600" />
+                                                            <span>Zugewiesene Aufgaben im PDF anzeigen</span>
+                                                        </label>
+                                                    </div>
+                                                    <button onClick={exportFesttagsPDF} className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3.5 rounded-xl shadow-md transition flex items-center justify-center">
+                                                        <i className="fa-solid fa-download mr-2"></i>Festtagsplan PDF herunterladen
+                                                    </button>
+                                                </div>
+
+                                                {/* Vormerkungen Übernahme Box */}
+                                                <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm flex flex-col justify-between">
+                                                    <div>
+                                                        <div className="w-12 h-12 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center text-2xl mb-4">
+                                                            <i className="fa-solid fa-calendar-check"></i>
+                                                        </div>
+                                                        <h3 className="text-xl font-black text-gray-900 mb-2">Als Vormerkungen übernehmen</h3>
+                                                        <p className="text-sm text-gray-500 mb-4 leading-relaxed">
+                                                            Überträgt alle eingeteilten Festtagsgottesdienste sicher in deine <strong>Vormerkungen</strong>. Wenn du später den normalen Messdienerplan mit Gruppen erstellst, werden diese Gottesdienste automatisch übernommen!
+                                                        </p>
+                                                        <div className="bg-purple-50 border border-purple-100 rounded-xl p-3 text-xs text-purple-800 mb-6">
+                                                            <i className="fa-solid fa-shield-halved mr-1.5"></i>
+                                                            <strong>Sicher:</strong> Bestehende Vormerkungen (z. B. vom Pfarrbüro oder der Mac-App) bleiben komplett erhalten.
+                                                        </div>
+                                                    </div>
+                                                    <button
+                                                        onClick={handleUebernehmenAlsVormerkungen}
+                                                        disabled={vormerkSaving}
+                                                        className="w-full bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white font-bold py-3.5 rounded-xl shadow-md transition flex items-center justify-center"
+                                                    >
+                                                        {vormerkSaving ? <i className="fa-solid fa-circle-notch fa-spin mr-2"></i> : <i className="fa-solid fa-share-from-square mr-2"></i>}
+                                                        {vormerkSaving ? "Übertrage..." : "In Vormerkungen speichern"}
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        )}
+
+                                    </div>
+                                </div>
+                            </>
+                        )}
+                    </div>
+
+                    {/* MODAL: NEUE UMFRAGE AUS VORLAGE */}
+                    {showVorlageModal && (
+                        <div className="fixed inset-0 z-[150] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+                            <div className="bg-white rounded-3xl p-6 md:p-8 max-w-lg w-full shadow-2xl">
+                                <div className="flex justify-between items-center mb-5">
+                                    <h3 className="text-xl font-black text-gray-900">Neue Festtagsumfrage</h3>
+                                    <button onClick={() => setShowVorlageModal(false)} className="text-gray-400 hover:text-gray-700"><i className="fa-solid fa-xmark text-xl"></i></button>
+                                </div>
+                                <p className="text-xs text-gray-500 mb-5">Wähle eine Vorlage – du kannst danach alle Gottesdienste, Aufgaben und Zahlen frei anpassen:</p>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <button onClick={() => handleCreateFromVorlage('weihnachten')} className="p-4 rounded-2xl border-2 border-gray-200 hover:border-indigo-500 hover:bg-indigo-50/40 text-left transition">
+                                        <i className="fa-solid fa-tree text-emerald-600 text-2xl mb-2"></i>
+                                        <div className="font-bold text-gray-900">Weihnachten & Neujahr</div>
+                                        <div className="text-xs text-gray-500 mt-0.5">Christmette, 1./2. Feiertag, Silvester, Neujahr</div>
+                                    </button>
+                                    <button onClick={() => handleCreateFromVorlage('ostern')} className="p-4 rounded-2xl border-2 border-gray-200 hover:border-indigo-500 hover:bg-indigo-50/40 text-left transition">
+                                        <i className="fa-solid fa-sun text-amber-500 text-2xl mb-2"></i>
+                                        <div className="font-bold text-gray-900">Ostern</div>
+                                        <div className="text-xs text-gray-500 mt-0.5">Gründonnerstag bis Ostermontag</div>
+                                    </button>
+                                    <button onClick={() => handleCreateFromVorlage('prozession')} className="p-4 rounded-2xl border-2 border-gray-200 hover:border-indigo-500 hover:bg-indigo-50/40 text-left transition">
+                                        <i className="fa-solid fa-person-walking text-purple-600 text-2xl mb-2"></i>
+                                        <div className="font-bold text-gray-900">Prozession</div>
+                                        <div className="text-xs text-gray-500 mt-0.5">Mit Fahnen, Kreuz, Weihrauch, Laternen</div>
+                                    </button>
+                                    <button onClick={() => handleCreateFromVorlage('leer')} className="p-4 rounded-2xl border-2 border-gray-200 hover:border-indigo-500 hover:bg-indigo-50/40 text-left transition">
+                                        <i className="fa-solid fa-file-circle-plus text-blue-600 text-2xl mb-2"></i>
+                                        <div className="font-bold text-gray-900">Eigene Vorlage</div>
+                                        <div className="text-xs text-gray-500 mt-0.5">Leer starten & frei gestalten</div>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* MODAL: MESSDIENER MANUELL ZUM PLAN HINZUFÜGEN */}
+                    {addMiniModalGd && draft && (
+                        <div className="fixed inset-0 z-[150] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+                            <div className="bg-white rounded-3xl p-6 max-w-md w-full shadow-2xl max-h-[85vh] flex flex-col">
+                                <div className="flex justify-between items-center mb-3">
+                                    <div>
+                                        <h3 className="text-lg font-black text-gray-900">Messdiener hinzufügen</h3>
+                                        <p className="text-xs text-indigo-600 font-bold">{addMiniModalGd.anlass}</p>
+                                    </div>
+                                    <button onClick={() => setAddMiniModalGd(null)} className="text-gray-400 hover:text-gray-700"><i className="fa-solid fa-xmark text-xl"></i></button>
+                                </div>
+
+                                <div className="overflow-y-auto flex-1 space-y-4 pr-1 my-2">
+                                    {['ja', 'evtl'].map(st => {
+                                        const assignedNames = ((draft.plan || {})[addMiniModalGd.id] || []).map(e => e.name);
+                                        const cands = antworten.filter(a => a.eintraege?.[addMiniModalGd.id]?.status === st && !assignedNames.includes(a.name));
+                                        if (cands.length === 0) return null;
+                                        return (
+                                            <div key={st}>
+                                                <div className={`text-xs font-bold uppercase mb-2 ${st === 'ja' ? 'text-emerald-600' : 'text-amber-600'}`}>
+                                                    {st === 'ja' ? 'Verfügbar (Ja)' : 'Reserve (Wenn nötig)'}
+                                                </div>
+                                                <div className="space-y-1.5">
+                                                    {cands.map(c => {
+                                                        const wuensche = c.eintraege?.[addMiniModalGd.id]?.aufgaben || [];
+                                                        return (
+                                                            <button
+                                                                key={c.name}
+                                                                onClick={() => { addMiniToPlan(addMiniModalGd.id, c.name, wuensche[0] || ""); setAddMiniModalGd(null); }}
+                                                                className="w-full p-3 rounded-xl border border-gray-200 hover:border-indigo-400 hover:bg-indigo-50/40 text-left flex items-center justify-between transition"
+                                                            >
+                                                                <div>
+                                                                    <div className="font-bold text-sm text-gray-900">{c.name}</div>
+                                                                    {wuensche.length > 0 && <div className="text-[11px] text-gray-500">Wunsch: {wuensche.join(', ')}</div>}
+                                                                </div>
+                                                                <span className="text-xs font-bold bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full">
+                                                                    bisher {planEinsatzZaehler[c.name] || 0}×
+                                                                </span>
+                                                            </button>
+                                                        );
+                                                    })}
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+
+                                    <div className="pt-3 border-t border-gray-100">
+                                        <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Andere Person (alle Messdiener)</label>
+                                        <div className="flex space-x-2">
+                                            <AutocompleteField value={customMiniName} onChange={setCustomMiniName} suggestions={vm.alleMinis} placeholder="Name suchen..." />
+                                            <button
+                                                onClick={() => { if (customMiniName.trim()) { addMiniToPlan(addMiniModalGd.id, customMiniName.trim(), ""); setAddMiniModalGd(null); } }}
+                                                className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-4 rounded-lg text-sm"
+                                            >
+                                                +
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
                 </div>
             );
         }
@@ -1679,7 +3662,6 @@ Sie haben jederzeit das Recht auf unentgeltliche Auskunft über Herkunft, Empfä
             const teileEin = async () => {
                 vm.setLaedt(true); vm.setLadeStatusText("Lade aktuelle Abwesenheiten & Vormerkungen...");
                 try {
-                    // Vor der Einteilung immer live die frischesten Daten aus Firebase holen!
                     const [abwFields, wochenFields, vormFields, grpFields] = await Promise.all([
                         vm.fetchRawDocFields('urlaubsAbwesenheiten'),
                         vm.fetchRawDocFields('wochenAbwesenheiten'),
@@ -2767,6 +4749,7 @@ Sie haben jederzeit das Recht auf unentgeltliche Auskunft über Herkunft, Empfä
             const vm = useViewModel();
             const tiles = [
                 { id: 'planer', label: 'Planer', icon: 'fa-regular fa-file-lines', color: 'bg-blue-500' }, 
+                { id: 'festtage', label: 'Festtage', icon: 'fa-solid fa-star', color: 'bg-indigo-600' },
                 { id: 'prozessionen', label: 'Prozessionen', icon: 'fa-solid fa-person-walking', color: 'bg-purple-500' }, 
                 { id: 'events', label: 'Events', icon: 'fa-solid fa-champagne-glasses', color: 'bg-pink-500' }, 
                 { id: 'vormerken', label: 'Vormerken', icon: 'fa-regular fa-calendar-check', color: 'bg-green-500' }, 
@@ -2823,6 +4806,7 @@ Sie haben jederzeit das Recht auf unentgeltliche Auskunft über Herkunft, Empfä
                     <div className="flex h-screen w-full bg-white text-[#1d1d1f] antialiased overflow-hidden">
                         <div className="flex-1 flex flex-col bg-white overflow-hidden relative">
                             {vm.activeTab === 'planer' && <PlanerView/>}
+                            {vm.activeTab === 'festtage' && <FesttageAdminView/>}
                             {vm.activeTab === 'prozessionen' && <ProzessionenView/>}
                             {vm.activeTab === 'events' && <EventsView/>}
                             {vm.activeTab === 'vormerken' && <VormerkenView/>}
@@ -2842,6 +4826,7 @@ Sie haben jederzeit das Recht auf unentgeltliche Auskunft über Herkunft, Empfä
                     <Sidebar/>
                     <div className="flex-1 flex flex-col bg-white overflow-hidden shadow-[-4px_0_15px_rgba(0,0,0,0.05)] z-10 relative">
                         {(vm.activeTab === 'planer' || vm.activeTab === 'menu') && <PlanerView/>}
+                        {vm.activeTab === 'festtage' && <FesttageAdminView/>}
                         {vm.activeTab === 'prozessionen' && <ProzessionenView/>}
                         {vm.activeTab === 'events' && <EventsView/>}
                         {vm.activeTab === 'vormerken' && <VormerkenView/>}
@@ -2868,6 +4853,7 @@ Sie haben jederzeit das Recht auf unentgeltliche Auskunft über Herkunft, Empfä
             }
             if (vm.route === 'impressum') return <ImpressumView />;
             if (vm.route === 'datenschutz') return <DatenschutzView />;
+            if (vm.route === 'festtags_umfrage') return <FesttagsUmfragePortal />;
             if (vm.route === 'admin') { 
                 if (!vm.isAdminAuthenticated) return <LandingPage />;
                 return <AdminApp />; 
