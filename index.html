@@ -4,7 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="robots" content="noindex, nofollow">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.tailwindcss.com https://unpkg.com https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; img-src 'self' data: blob:; font-src 'self' https://cdnjs.cloudflare.com data:; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://generativelanguage.googleapis.com; frame-src 'self' blob:; object-src 'none';">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Messdiener">
@@ -64,6 +63,15 @@
         const DEFAULT_FIREBASE_PROJECT_ID = "messdienerplan-b8c62";
         const DEFAULT_FIREBASE_WEB_API_KEY = "AIzaSyAuKHT348pzmrfv3HCcO9IJ7hFM8vRVQDo";
         const CONSENT_VERSION = "2026-12-v1";
+
+        const safeUUID = () => {
+            try {
+                if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+                    return crypto.randomUUID();
+                }
+            } catch (e) {}
+            return "id-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 11);
+        };
 
         const IMPRESSUM_TEXT = `Impressum
 
@@ -125,11 +133,11 @@ Im geschützten Administrationsbereich stehen optionale KI-Funktionen über die 
 Die Nutzung erfolgt ausschließlich zweckgebunden zur Planerstellung (Art. 6 Abs. 1 lit. f DSGVO). Alternativ stehen rein lokale Planungsfunktionen ohne jegliche Datenübermittlung zur Verfügung.
 
 7. Eingebundene externe Programmbibliotheken (CDNs)
-Für Gestaltung, Symbole und PDF-Erstellung lädt die Anwendung beim Seitenaufruf technische Programmdateien über externe Content Delivery Networks (CDNs):
+Für Gestaltung, Symbole und PDF-Erzeugung lädt die Anwendung beim Seitenaufruf technische Programmdateien über externe Content Delivery Networks (CDNs):
 - Tailwind CSS (cdn.tailwindcss.com)
 - Cloudflare / cdnjs (cdnjs.cloudflare.com für FontAwesome und jsPDF)
 - unpkg (unpkg.com für React und Babel)
-Hierbei wird technisch bedingt Ihre IP-Adresse an die Server der jeweiligen Anbieter (teilweise in den USA) übermittelt, damit Ihr Browser die Dateien abrufen kann (Art. 6 Abs. 1 lit. f DSGVO).
+Hierbei wird technisch bedingt Ihre IP-Adresse an die jeweiligen Server (teilweise in den USA) übermittelt, um die Dateien an Ihren Browser auszuliefern (Art. 6 Abs. 1 lit. f DSGVO).
 
 8. Lokaler Browser-Speicher (LocalStorage & SessionStorage)
 Diese Anwendung setzt keine Tracking-, Analyse- oder Werbe-Cookies ein. Es werden ausschließlich technisch notwendige Informationen im lokalen Speicher Ihres Browsers abgelegt (§ 25 Abs. 2 Nr. 2 TDDDG):
@@ -173,7 +181,6 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                 .replace(/ü/g, "ue")
                 .replace(/ß/g, "ss");
 
-        // Reiner JS-SHA-256-Fallback für Browser-Kontexte ohne window.crypto.subtle
         function sha256PureJs(ascii) {
             const rightRotate = (value, amount) => (value >>> amount) | (value << (32 - amount));
             const mathPow = Math.pow;
@@ -300,63 +307,63 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
             const jahr = new Date().getFullYear();
             if (typ === 'ostern') {
                 return {
-                    id: crypto.randomUUID(),
+                    id: safeUUID(),
                     titel: `Ostern ${jahr}`,
                     beschreibung: "Bitte gebt an, an welchen Ostergottesdiensten ihr dienen könnt und welche Aufgaben ihr gerne übernehmen würdet. Dies ist noch keine feste Einteilung – der endgültige Plan folgt danach!",
                     hinweisText: DEFAULT_FESTTAGS_HINWEIS,
                     aktiv: true,
                     erstelltAm: new Date().toISOString(),
                     gottesdienste: [
-                        { id: crypto.randomUUID(), anlass: "Gründonnerstag", datum: "", wochentag: "Donnerstag", uhrzeit: "20.00", bedarf: 4, hinweis: "Mit Klappern statt Glocken", aufgaben: ["Klapper", "Gabenbereitung", "Flambeau"] },
-                        { id: crypto.randomUUID(), anlass: "Karfreitag", datum: "", wochentag: "Freitag", uhrzeit: "15.00", bedarf: 4, hinweis: "Karfreitagsliturgie mit Kreuzverehrung", aufgaben: ["Klapper", "Kollekte", "Flambeau Seitenaltar + Anbetung"] },
-                        { id: crypto.randomUUID(), anlass: "Osternacht", datum: "", wochentag: "Sonntag", uhrzeit: "06.00", bedarf: 6, hinweis: "Frühgottesdienst mit Osterfeuer & Osterkerze", aufgaben: ["Weihrauchfass", "Schiffchen", "Osterbildchen", "Flambeau", "Kollekte", "Gabenbereitung", "Wachsstecker", "Osterkerze tragen", "Kreuz (Auszug)"] },
-                        { id: crypto.randomUUID(), anlass: "Ostersonntag", datum: "", wochentag: "Sonntag", uhrzeit: "09.00", bedarf: 6, hinweis: "Hochamt am Ostersonntag", aufgaben: ["Weihrauchfass", "Schiffchen", "Osterbildchen", "Flambeau", "Kollekte", "Gabenbereitung", "Kreuz"] },
-                        { id: crypto.randomUUID(), anlass: "Ostermontag", datum: "", wochentag: "Montag", uhrzeit: "10.30", bedarf: 8, hinweis: "Festgottesdienst am Ostermontag", aufgaben: ["Weihrauchfass", "Schiffchen", "Gabenbereitung", "Osterbildchen", "Kollekte", "Flambeau", "Kreuz"] }
+                        { id: safeUUID(), anlass: "Gründonnerstag", datum: "", wochentag: "Donnerstag", uhrzeit: "20.00", bedarf: 4, hinweis: "Mit Klappern statt Glocken", aufgaben: ["Klapper", "Gabenbereitung", "Flambeau"] },
+                        { id: safeUUID(), anlass: "Karfreitag", datum: "", wochentag: "Freitag", uhrzeit: "15.00", bedarf: 4, hinweis: "Karfreitagsliturgie mit Kreuzverehrung", aufgaben: ["Klapper", "Kollekte", "Flambeau Seitenaltar + Anbetung"] },
+                        { id: safeUUID(), anlass: "Osternacht", datum: "", wochentag: "Sonntag", uhrzeit: "06.00", bedarf: 6, hinweis: "Frühgottesdienst mit Osterfeuer & Osterkerze", aufgaben: ["Weihrauchfass", "Schiffchen", "Osterbildchen", "Flambeau", "Kollekte", "Gabenbereitung", "Wachsstecker", "Osterkerze tragen", "Kreuz (Auszug)"] },
+                        { id: safeUUID(), anlass: "Ostersonntag", datum: "", wochentag: "Sonntag", uhrzeit: "09.00", bedarf: 6, hinweis: "Hochamt am Ostersonntag", aufgaben: ["Weihrauchfass", "Schiffchen", "Osterbildchen", "Flambeau", "Kollekte", "Gabenbereitung", "Kreuz"] },
+                        { id: safeUUID(), anlass: "Ostermontag", datum: "", wochentag: "Montag", uhrzeit: "10.30", bedarf: 8, hinweis: "Festgottesdienst am Ostermontag", aufgaben: ["Weihrauchfass", "Schiffchen", "Gabenbereitung", "Osterbildchen", "Kollekte", "Flambeau", "Kreuz"] }
                     ],
                     plan: {}
                 };
             }
             if (typ === 'weihnachten') {
                 return {
-                    id: crypto.randomUUID(),
+                    id: safeUUID(),
                     titel: `Weihnachten & Jahreswechsel ${jahr}`,
                     beschreibung: "Für die Weihnachtstage, Silvester und Neujahr planen wir ohne feste Gruppen. Bitte tragt ein, wann ihr Zeit habt und welche Aufgaben euch Spaß machen. Keine feste Buchung!",
                     hinweisText: DEFAULT_FESTTAGS_HINWEIS,
                     aktiv: true,
                     erstelltAm: new Date().toISOString(),
                     gottesdienste: [
-                        { id: crypto.randomUUID(), anlass: "Christmette", datum: `24.12.${jahr}`, wochentag: "Donnerstag", uhrzeit: "17.00", bedarf: 8, hinweis: "Großer Einzug, kleiner Auszug", aufgaben: ["Kreuz (Großer Einzug)", "Flambeau", "Weihrauchfass", "Schiffchen", "Gabenbereitung", "Kollekte", "Normaler Dienst"] },
-                        { id: crypto.randomUUID(), anlass: "1. Weihnachtsfeiertag", datum: `25.12.${jahr}`, wochentag: "Freitag", uhrzeit: "09.00", bedarf: 8, hinweis: "Großer Einzug & großer Auszug", aufgaben: ["Kreuz (Großer Einzug & Auszug)", "Flambeau", "Weihrauchfass", "Schiffchen", "Gabenbereitung", "Kollekte", "Normaler Dienst"] },
-                        { id: crypto.randomUUID(), anlass: "2. Weihnachtsfeiertag", datum: `26.12.${jahr}`, wochentag: "Samstag", uhrzeit: "10.30", bedarf: 8, hinweis: "Großer Einzug & großer Auszug", aufgaben: ["Kreuz (Großer Einzug & Auszug)", "Flambeau", "Weihrauchfass", "Schiffchen", "Gabenbereitung", "Kollekte", "Normaler Dienst"] },
-                        { id: crypto.randomUUID(), anlass: "Silvester", datum: `31.12.${jahr}`, wochentag: "Donnerstag", uhrzeit: "17.00", bedarf: 6, hinweis: "Mit Aussetzung & Kerzen für Verstorbene", aufgaben: ["Kerzen anzünden (Verstorbene)", "Weihrauchfass", "Schiffchen", "Klingeln (Aussetzung)", "Gabenbereitung", "Normaler Dienst"] },
-                        { id: crypto.randomUUID(), anlass: "Neujahr", datum: `01.01.${jahr + 1}`, wochentag: "Freitag", uhrzeit: "10.30", bedarf: 6, hinweis: "Großer Einzug, kleiner Auszug", aufgaben: ["Kreuz (Großer Einzug)", "Flambeau", "Weihrauchfass", "Schiffchen", "Gabenbereitung", "Normaler Dienst"] }
+                        { id: safeUUID(), anlass: "Christmette", datum: `24.12.${jahr}`, wochentag: "Donnerstag", uhrzeit: "17.00", bedarf: 8, hinweis: "Großer Einzug, kleiner Auszug", aufgaben: ["Kreuz (Großer Einzug)", "Flambeau", "Weihrauchfass", "Schiffchen", "Gabenbereitung", "Kollekte", "Normaler Dienst"] },
+                        { id: safeUUID(), anlass: "1. Weihnachtsfeiertag", datum: `25.12.${jahr}`, wochentag: "Freitag", uhrzeit: "09.00", bedarf: 8, hinweis: "Großer Einzug & großer Auszug", aufgaben: ["Kreuz (Großer Einzug & Auszug)", "Flambeau", "Weihrauchfass", "Schiffchen", "Gabenbereitung", "Kollekte", "Normaler Dienst"] },
+                        { id: safeUUID(), anlass: "2. Weihnachtsfeiertag", datum: `26.12.${jahr}`, wochentag: "Samstag", uhrzeit: "10.30", bedarf: 8, hinweis: "Großer Einzug & großer Auszug", aufgaben: ["Kreuz (Großer Einzug & Auszug)", "Flambeau", "Weihrauchfass", "Schiffchen", "Gabenbereitung", "Kollekte", "Normaler Dienst"] },
+                        { id: safeUUID(), anlass: "Silvester", datum: `31.12.${jahr}`, wochentag: "Donnerstag", uhrzeit: "17.00", bedarf: 6, hinweis: "Mit Aussetzung & Kerzen für Verstorbene", aufgaben: ["Kerzen anzünden (Verstorbene)", "Weihrauchfass", "Schiffchen", "Klingeln (Aussetzung)", "Gabenbereitung", "Normaler Dienst"] },
+                        { id: safeUUID(), anlass: "Neujahr", datum: `01.01.${jahr + 1}`, wochentag: "Freitag", uhrzeit: "10.30", bedarf: 6, hinweis: "Großer Einzug, kleiner Auszug", aufgaben: ["Kreuz (Großer Einzug)", "Flambeau", "Weihrauchfass", "Schiffchen", "Gabenbereitung", "Normaler Dienst"] }
                     ],
                     plan: {}
                 };
             }
             if (typ === 'prozession') {
                 return {
-                    id: crypto.randomUUID(),
+                    id: safeUUID(),
                     titel: `Fronleichnam / Prozession ${jahr}`,
                     beschreibung: "Für unsere Prozession brauchen wir viele Hände! Gebt gerne an, ob ihr dabei sein könnt und welche Aufgabe ihr am liebsten übernehmen würdet.",
                     hinweisText: DEFAULT_FESTTAGS_HINWEIS,
                     aktiv: true,
                     erstelltAm: new Date().toISOString(),
                     gottesdienste: [
-                        { id: crypto.randomUUID(), anlass: "Fronleichnamsprozession", datum: "", wochentag: "Donnerstag", uhrzeit: "09.00", bedarf: 14, hinweis: "Hl. Messe mit anschließender Prozession", aufgaben: ["Kreuz", "Fahne (Grün)", "Fahne (Gelb)", "Fahne (Rot)", "Kinderfahne", "Flambeau", "Gabenbereitung", "Weihrauchfass", "Schiffchen", "Kollekte", "Laternen"] }
+                        { id: safeUUID(), anlass: "Fronleichnamsprozession", datum: "", wochentag: "Donnerstag", uhrzeit: "09.00", bedarf: 14, hinweis: "Hl. Messe mit anschließender Prozession", aufgaben: ["Kreuz", "Fahne (Grün)", "Fahne (Gelb)", "Fahne (Rot)", "Kinderfahne", "Flambeau", "Gabenbereitung", "Weihrauchfass", "Schiffchen", "Kollekte", "Laternen"] }
                     ],
                     plan: {}
                 };
             }
             return {
-                id: crypto.randomUUID(),
+                id: safeUUID(),
                 titel: `Neue Festtagsumfrage`,
                 beschreibung: "Bitte gebt an, an welchen Gottesdiensten ihr dienen könnt. Dies ist keine feste Buchung, sondern hilft uns bei einer fairen Einteilung.",
                 hinweisText: DEFAULT_FESTTAGS_HINWEIS,
                 aktiv: true,
                 erstelltAm: new Date().toISOString(),
                 gottesdienste: [
-                    { id: crypto.randomUUID(), anlass: "Festgottesdienst", datum: "", wochentag: "Sonntag", uhrzeit: "09.30", bedarf: 6, hinweis: "", aufgaben: ["Kreuz", "Flambeau", "Weihrauchfass", "Schiffchen", "Gabenbereitung", "Kollekte", "Normaler Dienst"] }
+                    { id: safeUUID(), anlass: "Festgottesdienst", datum: "", wochentag: "Sonntag", uhrzeit: "09.30", bedarf: 6, hinweis: "", aufgaben: ["Kreuz", "Flambeau", "Weihrauchfass", "Schiffchen", "Gabenbereitung", "Kollekte", "Normaler Dienst"] }
                 ],
                 plan: {}
             };
@@ -498,7 +505,6 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
             } catch (e) {}
         };
 
-        // Lokaler Einwilligungs-Speicher pro normiertem Namen (damit Pop-up nur beim allerersten Mal erscheint)
         const CONSENT_STORAGE_KEY = 'mp_consent_records_v1';
 
         const getLocalConsentRecord = (rawName) => {
@@ -566,6 +572,38 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
         // =========================================================================
         // 1F. WIEDERVERWENDBARE UI-KOMPONENTEN & EINWILLIGUNGS-POPUP
         // =========================================================================
+        class AppErrorBoundary extends React.Component {
+            constructor(props) {
+                super(props);
+                this.state = { hasError: false, errorMessage: "" };
+            }
+            static getDerivedStateFromError(error) {
+                return { hasError: true, errorMessage: error?.message || "Unbekannter Fehler" };
+            }
+            render() {
+                if (this.state.hasError) {
+                    return (
+                        <div className="min-h-screen w-full bg-gray-50 flex items-center justify-center p-6">
+                            <div className="bg-white rounded-3xl p-8 max-w-md w-full shadow-xl border border-gray-200 text-center">
+                                <div className="w-14 h-14 rounded-2xl bg-red-50 text-red-500 flex items-center justify-center mx-auto mb-4 text-2xl">
+                                    <i className="fa-solid fa-triangle-exclamation"></i>
+                                </div>
+                                <h2 className="text-xl font-black text-gray-900 mb-2">Ansicht konnte nicht geladen werden</h2>
+                                <p className="text-xs text-gray-500 mb-4 font-mono break-words">{this.state.errorMessage}</p>
+                                <button
+                                    onClick={() => window.location.reload()}
+                                    className="w-full bg-gray-900 hover:bg-black text-white font-bold py-3 rounded-xl text-sm transition"
+                                >
+                                    Seite neu laden
+                                </button>
+                            </div>
+                        </div>
+                    );
+                }
+                return this.props.children;
+            }
+        }
+
         function AutocompleteField({ value, onChange, suggestions, placeholder, className }) {
             const [isOpen, setIsOpen] = useState(false); 
             const wrapperRef = useRef(null);
@@ -758,7 +796,6 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
             );
         }
 
-        // Einmaliges Einwilligungs-Pop-up bei der ersten Nutzung mit einem Namen
         function FirstUseConsentModal({ isOpen, personName, onAccept, onCancel, isSaving }) {
             const vm = useViewModel();
             const [consentRole, setConsentRole] = useState('parent');
@@ -775,13 +812,13 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
 
             return (
                 <div className="fixed inset-0 z-[190] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-                    <div className="bg-white rounded-3xl p-6 md:p-8 max-w-lg w-full shadow-2xl border border-gray-100 my-auto text-left">
+                    <div className="bg-white rounded-3xl p-5 sm:p-7 md:p-8 max-w-xl w-full shadow-2xl border border-gray-100 my-auto text-left">
                         <div className="flex items-center space-x-3 mb-4">
                             <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-2xl shrink-0">
                                 <i className="fa-solid fa-shield-halved"></i>
                             </div>
-                            <div>
-                                <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-600">Einmalige Zustimmung • {personName}</span>
+                            <div className="min-w-0">
+                                <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-600 block truncate">Einmalige Zustimmung • {personName}</span>
                                 <h3 className="text-xl font-black text-gray-900 leading-tight">Datenschutz &amp; Einwilligung</h3>
                             </div>
                         </div>
@@ -792,11 +829,11 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
 
                         <div className="bg-gray-50 border border-gray-200 rounded-2xl p-4 text-xs text-gray-600 space-y-2 mb-5 leading-relaxed">
                             <div className="flex items-start space-x-2">
-                                <i className="fa-solid fa-check text-emerald-600 mt-0.5"></i>
+                                <i className="fa-solid fa-check text-emerald-600 mt-0.5 shrink-0"></i>
                                 <span><strong>Zweckbindung:</strong> Die Daten dienen ausschließlich der Erstellung und Koordination der Messdienerpläne und werden nicht an unbefugte Dritte weitergegeben.</span>
                             </div>
                             <div className="flex items-start space-x-2">
-                                <i className="fa-solid fa-check text-emerald-600 mt-0.5"></i>
+                                <i className="fa-solid fa-check text-emerald-600 mt-0.5 shrink-0"></i>
                                 <span><strong>Dauer &amp; Widerruf:</strong> Diese Einwilligung gilt dauerhaft für die Teilnahme an der digitalen Dienstplanung und kann jederzeit formlos per E-Mail an <span className="font-semibold">messdienerthalau@gmail.com</span> mit Wirkung für die Zukunft widerrufen werden.</span>
                             </div>
                             <div className="pt-1">
@@ -811,23 +848,24 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                         </div>
 
                         <div className="mb-4">
-                            <label className="block text-xs font-bold text-gray-500 uppercase mb-2">Wer erteilt die Einwilligung?</label>
+                            <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Wer erteilt die Einwilligung?</label>
+                            <p className="text-[11px] text-gray-400 mb-2.5">Unter 16 Jahren bitte ausschließlich durch Eltern / Erziehungsberechtigte bestätigen.</p>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                                 <button
                                     type="button"
                                     onClick={() => setConsentRole('parent')}
-                                    className={`p-3 rounded-xl border-2 text-left text-xs font-bold transition flex items-center space-x-2.5 ${consentRole === 'parent' ? 'border-emerald-500 bg-emerald-50 text-emerald-900' : 'border-gray-200 text-gray-600 hover:border-gray-300'}`}
+                                    className={`p-3 rounded-xl border-2 text-left text-xs font-bold transition flex items-center gap-2.5 min-w-0 ${consentRole === 'parent' ? 'border-emerald-500 bg-emerald-50 text-emerald-900' : 'border-gray-200 text-gray-600 hover:border-gray-300'}`}
                                 >
-                                    <i className={`fa-solid ${consentRole === 'parent' ? 'fa-circle-check text-emerald-600' : 'fa-circle text-gray-300'}`}></i>
-                                    <span>Erziehungsberechtigte/r</span>
+                                    <i className={`fa-solid shrink-0 ${consentRole === 'parent' ? 'fa-circle-check text-emerald-600' : 'fa-circle text-gray-300'}`}></i>
+                                    <span className="leading-snug min-w-0">Eltern / Erziehungsberechtigte</span>
                                 </button>
                                 <button
                                     type="button"
                                     onClick={() => setConsentRole('self_16plus')}
-                                    className={`p-3 rounded-xl border-2 text-left text-xs font-bold transition flex items-center space-x-2.5 ${consentRole === 'self_16plus' ? 'border-emerald-500 bg-emerald-50 text-emerald-900' : 'border-gray-200 text-gray-600 hover:border-gray-300'}`}
+                                    className={`p-3 rounded-xl border-2 text-left text-xs font-bold transition flex items-center gap-2.5 min-w-0 ${consentRole === 'self_16plus' ? 'border-emerald-500 bg-emerald-50 text-emerald-900' : 'border-gray-200 text-gray-600 hover:border-gray-300'}`}
                                 >
-                                    <i className={`fa-solid ${consentRole === 'self_16plus' ? 'fa-circle-check text-emerald-600' : 'fa-circle text-gray-300'}`}></i>
-                                    <span>Messdiener/in (ab 16 J.)</span>
+                                    <i className={`fa-solid shrink-0 ${consentRole === 'self_16plus' ? 'fa-circle-check text-emerald-600' : 'fa-circle text-gray-300'}`}></i>
+                                    <span className="leading-snug min-w-0">Messdiener/in (ab 16 Jahren)</span>
                                 </button>
                             </div>
                         </div>
@@ -844,12 +882,12 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                             </span>
                         </label>
 
-                        <div className="flex space-x-3">
+                        <div className="flex flex-col-reverse sm:flex-row gap-2.5 sm:gap-3">
                             <button
                                 type="button"
                                 onClick={onCancel}
                                 disabled={isSaving}
-                                className="flex-1 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl text-sm transition"
+                                className="w-full sm:flex-1 py-3 px-4 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl text-sm transition text-center"
                             >
                                 Abbrechen
                             </button>
@@ -857,10 +895,10 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                                 type="button"
                                 disabled={!agreed || isSaving}
                                 onClick={() => onAccept(consentRole)}
-                                className="flex-1 py-3 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white font-bold rounded-xl text-sm transition shadow-md flex items-center justify-center"
+                                className="w-full sm:flex-1 py-3 px-4 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white font-bold rounded-xl text-sm transition shadow-md flex items-center justify-center whitespace-nowrap"
                             >
-                                {isSaving ? <i className="fa-solid fa-circle-notch fa-spin mr-2"></i> : <i className="fa-solid fa-check mr-2"></i>}
-                                {isSaving ? "Speichere..." : "Einwilligen & weiter"}
+                                {isSaving ? <i className="fa-solid fa-circle-notch fa-spin mr-2 shrink-0"></i> : <i className="fa-solid fa-check mr-2 shrink-0"></i>}
+                                <span>{isSaving ? "Speichere..." : "Einwilligen & weiter"}</span>
                             </button>
                         </div>
                     </div>
@@ -892,14 +930,12 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
             const [ladeStatusText, setLadeStatusText] = useState("");
             const [fehlerMeldung, setFehlerMeldung] = useState(null);
             
-            // Nicht-personenbezogene App-Konfiguration
             const [firebaseProjectId, setFirebaseProjectId] = useAppStorage('firebaseProjectId', DEFAULT_FIREBASE_PROJECT_ID);
             const [firebaseApiKey, setFirebaseApiKey] = useAppStorage('firebaseApiKey', DEFAULT_FIREBASE_WEB_API_KEY);
             const [geminiModel, setGeminiModel] = useAppStorage('geminiModel', 'gemini-3.6-flash');
             const [anzahlSonntags, setAnzahlSonntags] = useAppStorage('anzahlSonntags', 4);
             const [anzahlWerktags, setAnzahlWerktags] = useAppStorage('anzahlWerktags', 2);
 
-            // Flüchtige Sitzungs- und Schlüsseldaten (SessionStorage / Arbeitsspeicher)
             const [apiKey, setApiKey] = useSessionStorage('geminiSessionApiKey', '');
             const [gemeindeCodeSession, setGemeindeCodeSession] = useSessionStorage('gemeindeCodeSession', '');
             const [adminSession, setAdminSession] = useSessionStorage('adminSessionObj', null);
@@ -908,16 +944,13 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
             const isAdminAuthenticated = Boolean(adminSession && adminSession.idToken);
             const isPfarrbueroAuthenticated = Boolean(pfarrbueroSession && pfarrbueroSession.idToken);
 
-            // Sperrdatum, Gemeinde-Code & Wartungsmodus
             const [planGeneriertBis, setPlanGeneriertBis] = useState(''); 
             const [gemeindeCode, setGemeindeCode] = useState('');
             const [wartungsmodus, setWartungsmodus] = useState(false);
             const [wartungsNachricht, setWartungsNachricht] = useState('');
 
-            // Zwischenspeicher für aktives Einwilligungs-Pop-up (damit Klick auf Datenschutzerklärung & Zurück nahtlos klappt)
             const [pendingPortalResume, setPendingPortalResume] = useState(null);
             
-            // Personenbezogene Daten ausschließlich im flüchtigen Arbeitsspeicher (kein localStorage!)
             const [gruppen, setGruppen] = useState([]);
             const [neueMessdiener, setNeueMessdiener] = useState([]);
             const [statistik, setStatistik] = useState({});
@@ -930,14 +963,12 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
             const [prozessionen, setProzessionen] = useState([]);
             const [pdfFile, setPdfFile] = useState(null);
 
-            // Briefkasten-Eingänge & Einwilligungs-Register (nur im Admin-Modus geladen)
             const [abwesenheitenEingang, setAbwesenheitenEingang] = useState([]);
             const [festtagsEingang, setFesttagsEingang] = useState([]);
             const [einwilligungenEingang, setEinwilligungenEingang] = useState([]);
             const [einwilligungenRegister, setEinwilligungenRegister] = useState([]);
             const [validMinisCount, setValidMinisCount] = useState(null);
 
-            // Einzel-Dokument-Ladeschutz gegen Überschreiben bei Teil-Fehlern
             const isSyncingFromCloudRef = useRef(true);
             const publicConfigDocExistsRef = useRef(false);
             const loadedDocsRef = useRef({
@@ -952,7 +983,6 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                 einwilligungen: false
             });
 
-            // Modals & Toasts
             const [confirmModal, setConfirmModal] = useState({ isOpen: false, title: '', message: '', onConfirm: () => {} });
             const [toast, setToast] = useState({ isOpen: false, message: '', type: 'info' });
             const [keyModalOpen, setKeyModalOpen] = useState(false);
@@ -1014,7 +1044,6 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                 if (reasonToast) showToast(reasonToast, "error");
             };
 
-            // Beim Start: Veraltete personenbezogene Altlasten im localStorage löschen & URL-Parameter prüfen
             useEffect(() => {
                 scrubLegacyLocalStorage();
                 const urlParams = new URLSearchParams(window.location.search);
@@ -1052,7 +1081,6 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
             const getFbDocUrl = (docName) => `${getFbBase()}/messdiener/${docName}`;
             const getCollectionUrl = (colName, docId = null) => docId ? `${getFbBase()}/${colName}/${docId}` : `${getFbBase()}/${colName}`;
 
-            // Token-Refresh bei Ablauf (< 60 Sekunden Restlaufzeit)
             const ensureValidToken = async (role) => {
                 const session = role === 'admin' ? adminSession : pfarrbueroSession;
                 if (!session || !session.idToken) return null;
@@ -1083,7 +1111,6 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                 return null;
             };
 
-            // Authentifizierter Fetch: 401 -> Refresh/Logout, 403 -> Fehler sichtbar lassen (nicht Sitzung löschen)
             const authorizedFetch = async (url, options = {}, role = 'admin', explicitToken = null) => {
                 const token = explicitToken || await ensureValidToken(role);
                 const headers = { ...(options.headers || {}) };
@@ -1115,7 +1142,6 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                 return res;
             };
 
-            // Öffentlicher Abruf NUR von messdiener/public_config
             const fetchPublicConfig = async () => {
                 try {
                     const res = await fetch(getFbDocUrl('public_config'), { cache: 'no-store' });
@@ -1217,7 +1243,6 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                 }
             };
 
-            // Öffentliches Einwerfen in Write-Only-Briefkästen (mit detailliertem Fehler-Feedback)
             const createCollectionDoc = async (collectionName, fields) => {
                 try {
                     const res = await fetch(getCollectionUrl(collectionName), {
@@ -1241,7 +1266,6 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                 }
             };
 
-            // Admin-Abruf aller Briefkasten-Dokumente einer Collection
             const listCollectionDocs = async (collectionName, explicitToken = null) => {
                 try {
                     const res = await authorizedFetch(`${getCollectionUrl(collectionName)}?pageSize=300`, { cache: 'no-store' }, 'admin', explicitToken);
@@ -1269,7 +1293,6 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                 }
             };
 
-            // Blinde Namensprüfung: Trennt sauber zwischen 'valid' (200), 'not_found' (404) und 'error' (403/Netzwerk)
             const checkMiniNameVerification = async (rawName) => {
                 const candidateCodes = [];
                 if (gemeindeCodeSession && gemeindeCodeSession.trim() !== "") {
@@ -1304,7 +1327,6 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                 return { status: 'not_found', hash: firstHash };
             };
 
-            // Abgleich der SHA-256-Hashes in valid_minis (mit strengem HTTP-Check & Ladeschutz)
             const syncValidMinisHashes = async (gruppenListe, codeStr, explicitToken = null) => {
                 if (!Array.isArray(gruppenListe) || gruppenListe.length === 0) return { ok: false, count: 0 };
                 try {
@@ -1351,7 +1373,6 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                 }
             };
 
-            // Öffentliche Projektion einer Festtagsumfrage (inkl. anonymer Ampel, ohne Namen/Antworten)
             const syncFesttagsPublicDoc = async (umfrageObj, antwortenListe, explicitToken = null) => {
                 if (!umfrageObj || !umfrageObj.id) return false;
                 try {
@@ -1499,7 +1520,6 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                 return { abw: parsedAbw, fest: parsedFest, einw: parsedEinw };
             };
 
-            // Geschützter Admin-Datenabruf (mit Einzel-Dokument-Schutz & Erst-Migration)
             const fetchAdminData = async (explicitToken = null) => {
                 isSyncingFromCloudRef.current = true;
                 let anyCriticalFailure = false;
@@ -1574,7 +1594,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                                 const parsed = JSON.parse(f.planDataJson.stringValue);
                                 if (parsed && parsed.length > 0) {
                                     const nurGottesdienste = parsed.filter(item => item.art === 'gottesdienst').map(d => ({
-                                        id: crypto.randomUUID(),
+                                        id: safeUUID(),
                                         datum: d.datum || "",
                                         wochentag: d.wochentag || "",
                                         uhrzeit: d.uhrzeit || "",
@@ -1637,7 +1657,6 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                 return { ok: !anyCriticalFailure };
             };
 
-            // Geschützter Pfarrbüro-Datenabruf (nur Gruppen & Vormerkungen)
             const fetchPfarrbueroData = async (explicitToken = null) => {
                 try {
                     const [grpRes, vormRes] = await Promise.all([
@@ -1658,7 +1677,6 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                 }
             };
 
-            // Beim App-Start: NUR public_config laden (keinerlei Personendaten)
             useEffect(() => {
                 let active = true;
                 (async () => {
@@ -2351,7 +2369,6 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                 setStep(1);
                 window.scrollTo({ top: 0, behavior: 'smooth' });
 
-                // Einwilligungsnachweis zusätzlich in den Briefkasten legen
                 vm.createCollectionDoc('einwilligungen_eingang', {
                     nameRaw: { stringValue: cleanName.slice(0, 100) },
                     nameHash: { stringValue: nameHash },
@@ -2814,7 +2831,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
             const [nameHash, setNameHash] = useState(() => (vm.pendingPortalResume?.portal === 'abwesenheiten' && vm.pendingPortalResume?.nameVerifiziert ? vm.pendingPortalResume.nameHash : ""));
             const [nameErrorState, setNameErrorState] = useState(null);
             const [checkingName, setCheckingName] = useState(false);
-            const [neueEintraege, setNeueEintraege] = useState([{ id: crypto.randomUUID(), type: 'single', start: '', end: '' }]);
+            const [neueEintraege, setNeueEintraege] = useState([{ id: safeUUID(), type: 'single', start: '', end: '' }]);
             const [showWarningModal, setShowWarningModal] = useState(false);
             const [consentModalOpen, setConsentModalOpen] = useState(() => Boolean(vm.pendingPortalResume?.portal === 'abwesenheiten' && vm.pendingPortalResume?.nameVerifiziert));
             const [consentInfo, setConsentInfo] = useState(null);
@@ -2984,8 +3001,8 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                             <i className="fa-solid fa-circle-check text-6xl text-green-500 mb-4"></i>
                             <h1 className="text-3xl font-bold text-gray-900 mb-2">Erfolgreich gesendet!</h1>
                             <p className="text-gray-600 mb-8">Deine Abwesenheiten wurden sicher an die Messdienerleitung übermittelt.</p>
-                            <button onClick={() => { setStep(2); setNeueEintraege([{ id: crypto.randomUUID(), type: 'single', start: '', end: '' }]); }} className="text-blue-600 font-bold hover:underline block w-full mb-4">Weitere Termine für {name} eintragen</button>
-                            <button onClick={() => { setStep(1); setName(""); setNameVerifiziert(false); setNameHash(""); setNameErrorState(null); setNeueEintraege([{ id: crypto.randomUUID(), type: 'single', start: '', end: '' }]); }} className="text-gray-700 font-bold hover:underline block w-full mb-4">Für ein weiteres Kind eintragen</button>
+                            <button onClick={() => { setStep(2); setNeueEintraege([{ id: safeUUID(), type: 'single', start: '', end: '' }]); }} className="text-blue-600 font-bold hover:underline block w-full mb-4">Weitere Termine für {name} eintragen</button>
+                            <button onClick={() => { setStep(1); setName(""); setNameVerifiziert(false); setNameHash(""); setNameErrorState(null); setNeueEintraege([{ id: safeUUID(), type: 'single', start: '', end: '' }]); }} className="text-gray-700 font-bold hover:underline block w-full mb-4">Für ein weiteres Kind eintragen</button>
                             <button onClick={() => vm.setRoute('landing')} className="text-gray-500 font-medium">Zurück zur Startseite</button>
                         </div>
                         <LegalFooter className="mt-6" />
@@ -3098,7 +3115,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                                         </div>
                                     ))}
                                     <div className="flex justify-center mb-4">
-                                        <button onClick={() => setNeueEintraege([...neueEintraege, { id: crypto.randomUUID(), type: 'single', start: '', end: '' }])} className="bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 font-bold px-6 py-3 rounded-full shadow-sm flex items-center">
+                                        <button onClick={() => setNeueEintraege([...neueEintraege, { id: safeUUID(), type: 'single', start: '', end: '' }])} className="bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 font-bold px-6 py-3 rounded-full shadow-sm flex items-center">
                                             <i className="fa-solid fa-plus mr-2"></i>Weiteres Datum
                                         </button>
                                     </div>
@@ -3187,7 +3204,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                 }
                 const formattedDate = parts.length === 3 ? `${parts[2]}.${parts[1]}.${parts[0]}` : datum;
                 const neuerEintrag = { 
-                    id: crypto.randomUUID(), 
+                    id: safeUUID(), 
                     datum: formattedDate, 
                     wochentag: wt, 
                     uhrzeit: uhrzeit, 
@@ -3585,7 +3602,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                     gottesdienste: [
                         ...(prev.gottesdienste || []),
                         {
-                            id: crypto.randomUUID(),
+                            id: safeUUID(),
                             anlass: "Neuer Gottesdienst",
                             datum: "",
                             wochentag: "Sonntag",
@@ -3935,7 +3952,7 @@ ${JSON.stringify(inputData)}`;
 
                     const andereVormerkungen = cloudVormerkungen.filter(v => v.festtagsUmfrageId !== draft.id);
                     const neueVormerkungen = gdsMitPlan.map(gd => ({
-                        id: crypto.randomUUID(),
+                        id: safeUUID(),
                         datum: gd.datum.trim(),
                         wochentag: gd.wochentag || "Sonntag",
                         uhrzeit: vm.normalizeTime(gd.uhrzeit || ""),
@@ -4953,7 +4970,7 @@ ${JSON.stringify(inputData)}`;
             const [pdfAbbreviateNames, setPdfAbbreviateNames] = useState(false);
 
             const getWeekIdentifier = (dateStr) => { 
-                const d = vm.parseDateStr(dateStr); if (!d) return crypto.randomUUID(); 
+                const d = vm.parseDateStr(dateStr); if (!d) return safeUUID(); 
                 const dCopy = new Date(d.getFullYear(), d.getMonth(), d.getDate());
                 const day = dCopy.getDay(); 
                 dCopy.setDate(dCopy.getDate() - day); 
@@ -5011,10 +5028,10 @@ ${JSON.stringify(inputData)}`;
 
                     let bereinigteDienste = [];
                     rawDienste.forEach(raw => {
-                        let d = { ...raw, id: crypto.randomUUID(), minis: [], uhrzeit: vm.normalizeTime(raw.uhrzeit || ""), isFromPfarrbuero: false };
+                        let d = { ...raw, id: safeUUID(), minis: [], uhrzeit: vm.normalizeTime(raw.uhrzeit || ""), isFromPfarrbuero: false };
                         let currentAnlass = d.anlass || "Hl. Messe"; let isValid = false;
                         if (["Hl. Messe", "Taufe", "Hochzeit", "Beerdigung", "Osternacht", "Christmette"].includes(currentAnlass)) isValid = true;
-                        else { let lower = currentAnlass.toLowerCase(); if (lower.includes("taufe")) { currentAnlass = "Taufe"; isValid = true; } else if (lower.includes("hochzeit") || lower.includes("trauung")) { currentAnlass = "Hochzeit"; isValid = true; } else if (lower.includes("beerdigung")) { currentAnlass = "Beerdigung"; isValid = true; } else if (lower.includes("messe") || lower.includes("eucharistie") || lower.includes("hochamt")) { currentAnlass = "Hl. Messe"; isValid = true; } else if (lower.includes("osternacht")) { currentAnlass = "Osternacht"; isValid = true; } else if (lower.includes("christmette")) { currentAnlass = "Christmette"; isValid = true; } else if (lower.includes("gottesdienst")) isValid = true; }
+                        else { let lower = currentAnlass.toLowerCase(); if (lower.includes("taufe")) { currentAnlass = "Taufe"; isValid = true; } else if (lower.includes("hochzeit") || lower.includes("trauung")) { currentAnlass = "Hochzeit"; isValid = true; } else if (lower.includes("beerdigung")) { currentAnlass = "Beerdigung"; isValid = true; } else if (lower.includes("messe") || lower.includes("eucharistie") || lower.includes("hochamt")) { currentAnlass = "Hl. Messe"; isValid = true; } else if (lower.includes("osternacht")) { currentAnlass = "Osternacht"; isValid = true; } else if (lower.includes("christmette")) { currentAnlass = "Christmette"; isValid = true; } else if (lower.includes("gottesdienst")) { isValid = true; } }
                         if (isValid) { d.anlass = currentAnlass; let wId = getWeekIdentifier(d.datum); if (wochenGruppen[wId]) d.gruppe = wochenGruppen[wId]; bereinigteDienste.push(d); }
                     });
                     vm.setDienste(bereinigteDienste); vm.setAppState('review');
@@ -5216,7 +5233,7 @@ ${JSON.stringify(inputData)}`;
                                     </div>
                                 )}
                                 <div className="flex-shrink-0 space-y-3">
-                                    <button onClick={() => setEditingDienst({id: crypto.randomUUID(), datum: "", wochentag: "", uhrzeit: "", anlass: "Hl. Messe", minis: []})} className="w-full bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 font-bold py-3 rounded-xl transition shadow-sm"><i className="fa-solid fa-plus mr-2"></i>Termin hinzufügen</button>
+                                    <button onClick={() => setEditingDienst({id: safeUUID(), datum: "", wochentag: "", uhrzeit: "", anlass: "Hl. Messe", minis: []})} className="w-full bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 font-bold py-3 rounded-xl transition shadow-sm"><i className="fa-solid fa-plus mr-2"></i>Termin hinzufügen</button>
                                     <button onClick={teileEin} disabled={vm.laedt} className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-xl shadow-md transition flex justify-center items-center">
                                         {vm.laedt ? <i className="fa-solid fa-circle-notch fa-spin mr-2"></i> : <i className="fa-solid fa-users mr-2"></i>}{vm.laedt ? vm.ladeStatusText : 'Jetzt automatisch Einteilen'}
                                     </button>
@@ -5319,7 +5336,7 @@ ${JSON.stringify(inputData)}`;
             };
 
             const handleNew = () => {
-                const nId = crypto.randomUUID();
+                const nId = safeUUID();
                 vm.setProzessionen([{id: nId, titel: "Neue Prozession", datum: "", gabenbereitung: ["",""], kollekte: ["",""], flambeaux: ["",""], weihrauch: "", schiffchen: "", kreuz: "", fahneGruenWeiss: ["",""], fahneGelbWeiss1: ["",""], kinderfahnen: ["",""], laternen: ["",""], fahneRotWeiss2: ["",""], hiddenMinis: []}, ...(vm.prozessionen||[])]);
                 setSelectedId(nId);
             };
@@ -5434,7 +5451,7 @@ ${JSON.stringify(inputData)}`;
             });
 
             const handleNew = () => {
-                const nId = crypto.randomUUID();
+                const nId = safeUUID();
                 vm.setEvents([{id: nId, titel: "Neues Event", datum: "", beschreibung: ""}, ...(vm.events || [])]);
                 setSelectedId(nId);
             };
@@ -5605,9 +5622,9 @@ ${JSON.stringify(inputData)}`;
                         <div className="max-w-5xl mx-auto md:mx-0 pb-12">
                             <div className="hidden md:flex justify-between items-end mb-8">
                                 <div><h1 className="text-3xl font-bold text-gray-900">Vorgemerkte Messdiener</h1></div>
-                                <button className="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg text-sm font-medium shadow-sm transition" onClick={() => setEditVormerk({id: crypto.randomUUID(), datum: "", wochentag: "Sonntag", uhrzeit: "", anlass: "", minis: []})}><i className="fa-solid fa-plus mr-2"></i>Vormerkung hinzufügen</button>
+                                <button className="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg text-sm font-medium shadow-sm transition" onClick={() => setEditVormerk({id: safeUUID(), datum: "", wochentag: "Sonntag", uhrzeit: "", anlass: "", minis: []})}><i className="fa-solid fa-plus mr-2"></i>Vormerkung hinzufügen</button>
                             </div>
-                            <div className="md:hidden mb-6"><button onClick={() => setEditVormerk({id: crypto.randomUUID(), datum: "", wochentag: "Sonntag", uhrzeit: "", anlass: "", minis: []})} className="w-full bg-purple-600 text-white py-3 rounded-xl font-bold shadow-md"><i className="fa-solid fa-plus mr-2"></i>Neu</button></div>
+                            <div className="md:hidden mb-6"><button onClick={() => setEditVormerk({id: safeUUID(), datum: "", wochentag: "Sonntag", uhrzeit: "", anlass: "", minis: []})} className="w-full bg-purple-600 text-white py-3 rounded-xl font-bold shadow-md"><i className="fa-solid fa-plus mr-2"></i>Neu</button></div>
                             
                             {sorted.length === 0 ? (
                                 <div className="text-center p-8 bg-white border border-dashed border-gray-300 rounded-xl mb-8"><p className="text-gray-500">Keine speziellen Gottesdienste vorgemerkt.</p></div>
@@ -5642,7 +5659,7 @@ ${JSON.stringify(inputData)}`;
 
                             <div className="flex justify-between items-end mb-4 md:mb-6 mt-8">
                                 <h2 className="text-xl md:text-2xl font-bold text-gray-900">Wöchentliche Abwesenheiten</h2>
-                                <button onClick={() => vm.setRegelmaessigeAbwesenheiten([...(vm.regelmaessigeAbwesenheiten || []), { id: crypto.randomUUID(), name: '', wochentage: [] }])} className="bg-white border border-gray-300 px-3 py-1 md:px-4 md:py-2 rounded-lg text-sm font-medium">
+                                <button onClick={() => vm.setRegelmaessigeAbwesenheiten([...(vm.regelmaessigeAbwesenheiten || []), { id: safeUUID(), name: '', wochentage: [] }])} className="bg-white border border-gray-300 px-3 py-1 md:px-4 md:py-2 rounded-lg text-sm font-medium">
                                     <i className="fa-solid fa-plus md:mr-2"></i><span className="hidden md:inline">Person</span>
                                 </button>
                             </div>
@@ -5757,7 +5774,7 @@ ${JSON.stringify(inputData)}`;
 
                     const filtered = cloudReg.filter(r => normalizeMiniName(r.name) !== normalizeMiniName(cleanOfficial));
                     const nextReg = [...filtered, {
-                        id: crypto.randomUUID(),
+                        id: safeUUID(),
                         name: cleanOfficial,
                         consentRole: item.consentRole || "parent",
                         consentScope: item.consentScope || "permanent_all",
@@ -5796,7 +5813,7 @@ ${JSON.stringify(inputData)}`;
                     if (!Array.isArray(cloudList)) cloudList = [];
 
                     const neueEintraege = (item.eintraege || []).map(e => ({
-                        id: crypto.randomUUID(),
+                        id: safeUUID(),
                         name: cleanOfficial,
                         start: e.start,
                         end: e.end || e.start,
@@ -5836,7 +5853,7 @@ ${JSON.stringify(inputData)}`;
                         const officialName = resolveOfficialName(item.nameRaw);
                         (item.eintraege || []).forEach(e => {
                             neueEintraege.push({
-                                id: crypto.randomUUID(),
+                                id: safeUUID(),
                                 name: officialName,
                                 start: e.start,
                                 end: e.end || e.start,
@@ -6212,7 +6229,7 @@ ${JSON.stringify(inputData)}`;
 
         function NotizenView() {
             const vm = useViewModel();
-            const addNote = () => vm.setNotizen([{ id: crypto.randomUUID(), titel: "Neue Notiz", inhalt: "" }, ...(vm.notizen || [])]);
+            const addNote = () => vm.setNotizen([{ id: safeUUID(), titel: "Neue Notiz", inhalt: "" }, ...(vm.notizen || [])]);
             return (
                 <div className="h-full flex flex-col">
                     <MobileTopBar title="Notizen" />
@@ -6279,7 +6296,7 @@ ${JSON.stringify(inputData)}`;
                             const json = await response.json();
                             let cleanJsonString = json.candidates[0].content.parts[0].text.replace(/^```json/, '').replace(/^```/, '').replace(/```$/, '').trim();
                             const importierteGruppen = JSON.parse(cleanJsonString);
-                            const neueGruppen = importierteGruppen.map(g => ({ id: crypto.randomUUID(), name: g.name, mitglieder: g.mitglieder }));
+                            const neueGruppen = importierteGruppen.map(g => ({ id: safeUUID(), name: g.name, mitglieder: g.mitglieder }));
                             vm.setGruppen(neueGruppen);
                             let newStat = {...vm.statistik}; 
                             neueGruppen.forEach(g => (g.mitglieder||[]).forEach(m => { if(newStat[m] === undefined) newStat[m] = 0; })); 
@@ -6591,7 +6608,7 @@ ${JSON.stringify(inputData)}`;
                                         Document-Icon = Art.-15-Datenauskunft • Mülleimer = vollständige Löschung nach Art. 17 DSGVO • Grünes Schild = dauerhafte Einwilligung dokumentiert ({consentLookup.size}/{vm.alleMinis.length}).
                                     </p>
                                 </div>
-                                <button onClick={() => { if((vm.gruppen||[]).length < 6) vm.setGruppen([...vm.gruppen, { id: crypto.randomUUID(), name: String.fromCharCode(65 + vm.gruppen.length), mitglieder: [] }]); }} className="bg-white border border-gray-300 px-4 py-2 rounded-lg text-sm font-medium shadow-sm"><i className="fa-solid fa-plus mr-2"></i>Hinzufügen</button>
+                                <button onClick={() => { if((vm.gruppen||[]).length < 6) vm.setGruppen([...vm.gruppen, { id: safeUUID(), name: String.fromCharCode(65 + vm.gruppen.length), mitglieder: [] }]); }} className="bg-white border border-gray-300 px-4 py-2 rounded-lg text-sm font-medium shadow-sm"><i className="fa-solid fa-plus mr-2"></i>Hinzufügen</button>
                             </div>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-12">
                                 {(vm.gruppen || []).map(gruppe => (
@@ -7034,7 +7051,13 @@ ${JSON.stringify(inputData)}`;
         }
 
         const root = ReactDOM.createRoot(document.getElementById('root'));
-        root.render(<ViewModelProvider><App/></ViewModelProvider>);
+        root.render(
+            <AppErrorBoundary>
+                <ViewModelProvider>
+                    <App />
+                </ViewModelProvider>
+            </AppErrorBoundary>
+        );
     </script>
 </body>
 </html>
