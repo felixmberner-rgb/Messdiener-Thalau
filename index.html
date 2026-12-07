@@ -287,6 +287,8 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
         // =========================================================================
         // 1C. FESTTAGSUMFRAGEN: VORLAGEN & HELFER
         // =========================================================================
+        const DEFAULT_FESTTAGS_HINWEIS = "Dies ist keine feste Buchung! Gib auf den nächsten Seiten einfach an, wann du Zeit hast. Wir erstellen danach einen fairen Plan, damit möglichst alle dran kommen.";
+
         const SCHNELL_AUFGABEN = [
             "Kreuz", "Flambeau", "Weihrauchfass", "Schiffchen", "Gabenbereitung",
             "Kollekte", "Klapper", "Osterbildchen", "Osterkerze tragen", "Wachsstecker",
@@ -301,6 +303,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                     id: crypto.randomUUID(),
                     titel: `Ostern ${jahr}`,
                     beschreibung: "Bitte gebt an, an welchen Ostergottesdiensten ihr dienen könnt und welche Aufgaben ihr gerne übernehmen würdet. Dies ist noch keine feste Einteilung – der endgültige Plan folgt danach!",
+                    hinweisText: DEFAULT_FESTTAGS_HINWEIS,
                     aktiv: true,
                     erstelltAm: new Date().toISOString(),
                     gottesdienste: [
@@ -318,6 +321,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                     id: crypto.randomUUID(),
                     titel: `Weihnachten & Jahreswechsel ${jahr}`,
                     beschreibung: "Für die Weihnachtstage, Silvester und Neujahr planen wir ohne feste Gruppen. Bitte tragt ein, wann ihr Zeit habt und welche Aufgaben euch Spaß machen. Keine feste Buchung!",
+                    hinweisText: DEFAULT_FESTTAGS_HINWEIS,
                     aktiv: true,
                     erstelltAm: new Date().toISOString(),
                     gottesdienste: [
@@ -335,6 +339,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                     id: crypto.randomUUID(),
                     titel: `Fronleichnam / Prozession ${jahr}`,
                     beschreibung: "Für unsere Prozession brauchen wir viele Hände! Gebt gerne an, ob ihr dabei sein könnt und welche Aufgabe ihr am liebsten übernehmen würdet.",
+                    hinweisText: DEFAULT_FESTTAGS_HINWEIS,
                     aktiv: true,
                     erstelltAm: new Date().toISOString(),
                     gottesdienste: [
@@ -347,6 +352,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                 id: crypto.randomUUID(),
                 titel: `Neue Festtagsumfrage`,
                 beschreibung: "Bitte gebt an, an welchen Gottesdiensten ihr dienen könnt. Dies ist keine feste Buchung, sondern hilft uns bei einer fairen Einteilung.",
+                hinweisText: DEFAULT_FESTTAGS_HINWEIS,
                 aktiv: true,
                 erstelltAm: new Date().toISOString(),
                 gottesdienste: [
@@ -1369,6 +1375,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                             fields: {
                                 titel: { stringValue: umfrageObj.titel || "" },
                                 beschreibung: { stringValue: umfrageObj.beschreibung || "" },
+                                hinweisText: { stringValue: umfrageObj.hinweisText !== undefined ? umfrageObj.hinweisText : DEFAULT_FESTTAGS_HINWEIS },
                                 aktiv: { booleanValue: Boolean(umfrageObj.aktiv) },
                                 gottesdiensteJson: { stringValue: JSON.stringify(publicGds) }
                             }
@@ -1395,6 +1402,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                         id: umfrageId,
                         titel: f.titel?.stringValue || "Festtagsumfrage",
                         beschreibung: f.beschreibung?.stringValue || "",
+                        hinweisText: f.hinweisText?.stringValue !== undefined ? f.hinweisText.stringValue : DEFAULT_FESTTAGS_HINWEIS,
                         aktiv: f.aktiv?.booleanValue ?? true,
                         gottesdienste: f.gottesdiensteJson?.stringValue ? JSON.parse(f.gottesdiensteJson.stringValue) : []
                     };
@@ -2235,15 +2243,15 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
             const vm = useViewModel();
             const [loading, setLoading] = useState(true);
             const [umfrage, setUmfrage] = useState(null);
-            const [step, setStep] = useState(() => (vm.pendingPortalResume?.portal === 'festtage' ? 1 : 0));
-            const [name, setName] = useState(() => (vm.pendingPortalResume?.portal === 'festtage' ? vm.pendingPortalResume.name : ""));
-            const [nameVerifiziert, setNameVerifiziert] = useState(() => (vm.pendingPortalResume?.portal === 'festtage' ? vm.pendingPortalResume.nameVerifiziert : false));
-            const [nameHash, setNameHash] = useState(() => (vm.pendingPortalResume?.portal === 'festtage' ? vm.pendingPortalResume.nameHash : ""));
-            const [unverifiedPrompt, setUnverifiedPrompt] = useState(false);
+            const [step, setStep] = useState(() => (vm.pendingPortalResume?.portal === 'festtage' && vm.pendingPortalResume?.nameVerifiziert ? 1 : 0));
+            const [name, setName] = useState(() => (vm.pendingPortalResume?.portal === 'festtage' && vm.pendingPortalResume?.nameVerifiziert ? vm.pendingPortalResume.name : ""));
+            const [nameVerifiziert, setNameVerifiziert] = useState(() => Boolean(vm.pendingPortalResume?.portal === 'festtage' && vm.pendingPortalResume?.nameVerifiziert));
+            const [nameHash, setNameHash] = useState(() => (vm.pendingPortalResume?.portal === 'festtage' && vm.pendingPortalResume?.nameVerifiziert ? vm.pendingPortalResume.nameHash : ""));
+            const [nameErrorState, setNameErrorState] = useState(null);
             const [checkingName, setCheckingName] = useState(false);
             const [eintraege, setEintraege] = useState({});
             const [kommentar, setKommentar] = useState("");
-            const [consentModalOpen, setConsentModalOpen] = useState(() => Boolean(vm.pendingPortalResume?.portal === 'festtage'));
+            const [consentModalOpen, setConsentModalOpen] = useState(() => Boolean(vm.pendingPortalResume?.portal === 'festtage' && vm.pendingPortalResume?.nameVerifiziert));
             const [consentInfo, setConsentInfo] = useState(null);
             const [isSaving, setIsSaving] = useState(false);
 
@@ -2283,10 +2291,10 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                 }
             };
 
-            const proceedAfterNameVerified = (cleanName, verifiziert, hash) => {
-                setNameVerifiziert(verifiziert);
+            const proceedAfterNameVerified = (cleanName, hash) => {
+                setNameVerifiziert(true);
                 setNameHash(hash);
-                setUnverifiedPrompt(false);
+                setNameErrorState(null);
 
                 const existingConsent = getLocalConsentRecord(cleanName);
                 if (existingConsent && existingConsent.consentAt) {
@@ -2297,7 +2305,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                     vm.setPendingPortalResume({
                         portal: 'festtage',
                         name: cleanName,
-                        nameVerifiziert: verifiziert,
+                        nameVerifiziert: true,
                         nameHash: hash
                     });
                     setConsentModalOpen(true);
@@ -2311,28 +2319,23 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                     return;
                 }
                 setCheckingName(true);
+                setNameErrorState(null);
                 try {
                     const checkRes = await vm.checkMiniNameVerification(cleanName);
                     if (checkRes.status === 'valid') {
-                        proceedAfterNameVerified(cleanName, true, checkRes.hash);
+                        proceedAfterNameVerified(cleanName, checkRes.hash);
                     } else if (checkRes.status === 'error') {
-                        vm.showToast(`Cloud-Prüfung derzeit nicht erreichbar (${checkRes.errorStatus || 'Netzwerk'}). Du kannst trotzdem fortfahren.`, "error");
-                        setUnverifiedPrompt(true);
+                        setNameErrorState('error');
                     } else {
-                        setUnverifiedPrompt(true);
+                        setNameErrorState('not_found');
                     }
                 } finally {
                     setCheckingName(false);
                 }
             };
 
-            const handleProceedUnverified = async () => {
-                const cleanName = name.trim();
-                const hash = await computeMiniHash(cleanName, vm.gemeindeCodeSession || "");
-                proceedAfterNameVerified(cleanName, false, hash);
-            };
-
             const handleFirstConsentAccepted = async (selectedRole) => {
+                if (!nameVerifiziert || !nameHash) return;
                 const nowIso = new Date().toISOString();
                 const cleanName = name.trim();
                 const record = {
@@ -2351,8 +2354,8 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                 // Einwilligungsnachweis zusätzlich in den Briefkasten legen
                 vm.createCollectionDoc('einwilligungen_eingang', {
                     nameRaw: { stringValue: cleanName.slice(0, 100) },
-                    nameHash: { stringValue: nameHash || "" },
-                    nameVerifiziert: { booleanValue: Boolean(nameVerifiziert) },
+                    nameHash: { stringValue: nameHash },
+                    nameVerifiziert: { booleanValue: true },
                     consentRole: { stringValue: selectedRole },
                     consentScope: { stringValue: 'permanent_all' },
                     consentVersion: { stringValue: CONSENT_VERSION },
@@ -2390,6 +2393,11 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
 
             const handleSaveFinal = async () => {
                 if (isSaving || !umfrage) return;
+                if (!nameVerifiziert || !nameHash) {
+                    vm.showToast("Bitte zuerst einen gültigen Messdiener-Namen bestätigen.", "error");
+                    setStep(0);
+                    return;
+                }
                 const activeConsent = consentInfo || getLocalConsentRecord(name.trim());
                 if (!activeConsent || !activeConsent.consentAt) {
                     setConsentModalOpen(true);
@@ -2402,8 +2410,8 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                     const res = await vm.createCollectionDoc('festtags_eingang', {
                         umfrageId: { stringValue: umfrage.id },
                         nameRaw: { stringValue: cleanName.slice(0, 100) },
-                        nameHash: { stringValue: nameHash || "" },
-                        nameVerifiziert: { booleanValue: Boolean(nameVerifiziert) },
+                        nameHash: { stringValue: nameHash },
+                        nameVerifiziert: { booleanValue: true },
                         eintraegeJson: { stringValue: JSON.stringify(eintraege) },
                         kommentar: { stringValue: kommentar.trim().slice(0, 500) },
                         consentRole: { stringValue: activeConsent.consentRole || "parent" },
@@ -2487,7 +2495,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                                 Deine Angaben für <strong>{umfrage.titel}</strong> wurden sicher an die Messdienerleitung übermittelt. Sobald alle Rückmeldungen da sind, erstellen wir daraus einen fairen Plan für alle.
                             </p>
                             <div className="space-y-3">
-                                <button onClick={() => { setStep(0); setName(""); setNameVerifiziert(false); setUnverifiedPrompt(false); setEintraege({}); setKommentar(""); }} className="w-full bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold py-3 rounded-xl transition">
+                                <button onClick={() => { setStep(0); setName(""); setNameVerifiziert(false); setNameHash(""); setNameErrorState(null); setEintraege({}); setKommentar(""); }} className="w-full bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold py-3 rounded-xl transition">
                                     Für ein weiteres Kind / Geschwisterkind eintragen
                                 </button>
                                 <button onClick={exitPortal} className="text-gray-400 hover:text-gray-600 text-sm font-medium pt-2 block w-full">
@@ -2545,12 +2553,14 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
 
                             {step === 0 && (
                                 <div className="space-y-5">
-                                    <div className="bg-indigo-50 border border-indigo-200 rounded-2xl p-4 text-indigo-900 text-sm flex items-start space-x-3">
-                                        <i className="fa-solid fa-circle-info text-indigo-600 mt-0.5 text-lg"></i>
-                                        <div>
-                                            <strong>Hinweis:</strong> Dies ist <u>keine feste Buchung</u>! Gib auf den nächsten Seiten einfach an, wann du Zeit hast. Wir erstellen danach einen fairen Plan, damit möglichst alle dran kommen.
+                                    {umfrage.hinweisText && umfrage.hinweisText.trim() !== "" && (
+                                        <div className="bg-indigo-50 border border-indigo-200 rounded-2xl p-4 text-indigo-900 text-sm flex items-start space-x-3">
+                                            <i className="fa-solid fa-circle-info text-indigo-600 mt-0.5 text-lg"></i>
+                                            <div className="whitespace-pre-wrap">
+                                                <strong>Hinweis:</strong> {umfrage.hinweisText}
+                                            </div>
                                         </div>
-                                    </div>
+                                    )}
                                     <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 md:p-8">
                                         <label className="block text-lg font-bold text-gray-800 mb-2">Vor- und Nachname <span className="text-red-500">*</span></label>
                                         <p className="text-xs text-gray-400 mb-5">Bitte gib deinen vollständigen Vor- und Nachnamen ein (wie auf dem Messdienerplan).</p>
@@ -2558,28 +2568,33 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                                             type="text"
                                             autoComplete="name"
                                             value={name}
-                                            onChange={e => { setName(e.target.value); setUnverifiedPrompt(false); }}
+                                            onChange={e => { setName(e.target.value); setNameErrorState(null); }}
                                             onKeyDown={e => e.key === 'Enter' && handleNameWeiter()}
                                             placeholder="Vor- und Nachname eintippen..."
                                             className="w-full border-b-2 border-gray-200 focus:border-indigo-600 pb-2.5 text-lg outline-none bg-transparent transition-colors"
                                         />
 
-                                        {unverifiedPrompt && (
-                                            <div className="mt-5 p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs space-y-2.5">
-                                                <div className="font-bold flex items-center text-sm text-amber-800">
-                                                    <i className="fa-solid fa-triangle-exclamation mr-2"></i>
-                                                    Schreibweise nicht direkt erkannt
+                                        {nameErrorState === 'not_found' && (
+                                            <div className="mt-5 p-4 rounded-xl bg-red-50 border border-red-200 text-red-900 text-xs space-y-2">
+                                                <div className="font-bold flex items-center text-sm text-red-700">
+                                                    <i className="fa-solid fa-ban mr-2"></i>
+                                                    Name nicht auf der Messdienerliste gefunden
                                                 </div>
                                                 <p className="leading-relaxed">
-                                                    Bitte prüfe kurz, ob Vor- und Nachname richtig geschrieben sind (ohne Spitznamen) und ob du die Seite über den aktuellen Link aus der WhatsApp-Gruppe geöffnet hast. Falls alles stimmt, kannst du trotzdem problemlos fortfahren – die Leitung ordnet deine Meldung dann direkt zu.
+                                                    Zum Schutz vor unbefugten Einträgen kann das Formular nur mit einem hinterlegten Messdiener-Namen genutzt werden. Bitte prüfe die genaue Schreibweise von <strong>Vor- und Nachnamen</strong> (ohne Spitznamen) und öffne die Seite über den aktuellen Link aus der WhatsApp-Gruppe. Falls du neu dabei bist, melde dich bitte kurz bei der Messdienerleitung.
                                                 </p>
-                                                <button
-                                                    type="button"
-                                                    onClick={handleProceedUnverified}
-                                                    className="bg-amber-600 hover:bg-amber-700 text-white font-bold px-4 py-2 rounded-lg transition inline-flex items-center"
-                                                >
-                                                    Name stimmt so – trotzdem weiter <i className="fa-solid fa-arrow-right ml-2"></i>
-                                                </button>
+                                            </div>
+                                        )}
+
+                                        {nameErrorState === 'error' && (
+                                            <div className="mt-5 p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs space-y-2">
+                                                <div className="font-bold flex items-center text-sm text-amber-800">
+                                                    <i className="fa-solid fa-wifi mr-2"></i>
+                                                    Namensprüfung derzeit nicht erreichbar
+                                                </div>
+                                                <p className="leading-relaxed">
+                                                    Die Verbindung zur Datenbank konnte momentan nicht hergestellt werden. Bitte prüfe deine Internetverbindung und versuche es gleich noch einmal.
+                                                </p>
                                             </div>
                                         )}
                                     </div>
@@ -2793,15 +2808,15 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
         // =========================================================================
         function AbwesenheitenPortal() {
             const vm = useViewModel();
-            const [step, setStep] = useState(() => (vm.pendingPortalResume?.portal === 'abwesenheiten' ? 2 : 1));
-            const [name, setName] = useState(() => (vm.pendingPortalResume?.portal === 'abwesenheiten' ? vm.pendingPortalResume.name : ""));
-            const [nameVerifiziert, setNameVerifiziert] = useState(() => (vm.pendingPortalResume?.portal === 'abwesenheiten' ? vm.pendingPortalResume.nameVerifiziert : false));
-            const [nameHash, setNameHash] = useState(() => (vm.pendingPortalResume?.portal === 'abwesenheiten' ? vm.pendingPortalResume.nameHash : ""));
-            const [unverifiedPrompt, setUnverifiedPrompt] = useState(false);
+            const [step, setStep] = useState(() => (vm.pendingPortalResume?.portal === 'abwesenheiten' && vm.pendingPortalResume?.nameVerifiziert ? 2 : 1));
+            const [name, setName] = useState(() => (vm.pendingPortalResume?.portal === 'abwesenheiten' && vm.pendingPortalResume?.nameVerifiziert ? vm.pendingPortalResume.name : ""));
+            const [nameVerifiziert, setNameVerifiziert] = useState(() => Boolean(vm.pendingPortalResume?.portal === 'abwesenheiten' && vm.pendingPortalResume?.nameVerifiziert));
+            const [nameHash, setNameHash] = useState(() => (vm.pendingPortalResume?.portal === 'abwesenheiten' && vm.pendingPortalResume?.nameVerifiziert ? vm.pendingPortalResume.nameHash : ""));
+            const [nameErrorState, setNameErrorState] = useState(null);
             const [checkingName, setCheckingName] = useState(false);
             const [neueEintraege, setNeueEintraege] = useState([{ id: crypto.randomUUID(), type: 'single', start: '', end: '' }]);
             const [showWarningModal, setShowWarningModal] = useState(false);
-            const [consentModalOpen, setConsentModalOpen] = useState(() => Boolean(vm.pendingPortalResume?.portal === 'abwesenheiten'));
+            const [consentModalOpen, setConsentModalOpen] = useState(() => Boolean(vm.pendingPortalResume?.portal === 'abwesenheiten' && vm.pendingPortalResume?.nameVerifiziert));
             const [consentInfo, setConsentInfo] = useState(null);
             const [isSaving, setIsSaving] = useState(false);
 
@@ -2811,10 +2826,10 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                 }
             }, []);
 
-            const proceedAfterNameVerified = (cleanName, verifiziert, hash) => {
-                setNameVerifiziert(verifiziert);
+            const proceedAfterNameVerified = (cleanName, hash) => {
+                setNameVerifiziert(true);
                 setNameHash(hash);
-                setUnverifiedPrompt(false);
+                setNameErrorState(null);
 
                 const existingConsent = getLocalConsentRecord(cleanName);
                 if (existingConsent && existingConsent.consentAt) {
@@ -2824,7 +2839,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                     vm.setPendingPortalResume({
                         portal: 'abwesenheiten',
                         name: cleanName,
-                        nameVerifiziert: verifiziert,
+                        nameVerifiziert: true,
                         nameHash: hash
                     });
                     setConsentModalOpen(true);
@@ -2838,28 +2853,23 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                     return;
                 }
                 setCheckingName(true);
+                setNameErrorState(null);
                 try {
                     const checkRes = await vm.checkMiniNameVerification(cleanName);
                     if (checkRes.status === 'valid') {
-                        proceedAfterNameVerified(cleanName, true, checkRes.hash);
+                        proceedAfterNameVerified(cleanName, checkRes.hash);
                     } else if (checkRes.status === 'error') {
-                        vm.showToast(`Cloud-Prüfung derzeit nicht erreichbar (${checkRes.errorStatus || 'Netzwerk'}). Du kannst trotzdem fortfahren.`, "error");
-                        setUnverifiedPrompt(true);
+                        setNameErrorState('error');
                     } else {
-                        setUnverifiedPrompt(true);
+                        setNameErrorState('not_found');
                     }
                 } finally {
                     setCheckingName(false);
                 }
             };
 
-            const handleProceedUnverified = async () => {
-                const cleanName = name.trim();
-                const hash = await computeMiniHash(cleanName, vm.gemeindeCodeSession || "");
-                proceedAfterNameVerified(cleanName, false, hash);
-            };
-
             const handleFirstConsentAccepted = async (selectedRole) => {
+                if (!nameVerifiziert || !nameHash) return;
                 const nowIso = new Date().toISOString();
                 const cleanName = name.trim();
                 const record = {
@@ -2876,8 +2886,8 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
 
                 vm.createCollectionDoc('einwilligungen_eingang', {
                     nameRaw: { stringValue: cleanName.slice(0, 100) },
-                    nameHash: { stringValue: nameHash || "" },
-                    nameVerifiziert: { booleanValue: Boolean(nameVerifiziert) },
+                    nameHash: { stringValue: nameHash },
+                    nameVerifiziert: { booleanValue: true },
                     consentRole: { stringValue: selectedRole },
                     consentScope: { stringValue: 'permanent_all' },
                     consentVersion: { stringValue: CONSENT_VERSION },
@@ -2894,6 +2904,11 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
 
             const saveAndFinish = async () => {
                 if (isSaving) return;
+                if (!nameVerifiziert || !nameHash) {
+                    vm.showToast("Bitte zuerst einen gültigen Messdiener-Namen bestätigen.", "error");
+                    setStep(1);
+                    return;
+                }
                 const activeConsent = consentInfo || getLocalConsentRecord(name.trim());
                 if (!activeConsent || !activeConsent.consentAt) {
                     setConsentModalOpen(true);
@@ -2912,8 +2927,8 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                     const nowIso = new Date().toISOString();
                     const res = await vm.createCollectionDoc('abwesenheiten_eingang', {
                         nameRaw: { stringValue: cleanName.slice(0, 100) },
-                        nameHash: { stringValue: nameHash || "" },
-                        nameVerifiziert: { booleanValue: Boolean(nameVerifiziert) },
+                        nameHash: { stringValue: nameHash },
+                        nameVerifiziert: { booleanValue: true },
                         eintraegeJson: { stringValue: JSON.stringify(cleanEintraege) },
                         consentRole: { stringValue: activeConsent.consentRole || "parent" },
                         consentScope: { stringValue: activeConsent.consentScope || "permanent_all" },
@@ -2970,7 +2985,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                             <h1 className="text-3xl font-bold text-gray-900 mb-2">Erfolgreich gesendet!</h1>
                             <p className="text-gray-600 mb-8">Deine Abwesenheiten wurden sicher an die Messdienerleitung übermittelt.</p>
                             <button onClick={() => { setStep(2); setNeueEintraege([{ id: crypto.randomUUID(), type: 'single', start: '', end: '' }]); }} className="text-blue-600 font-bold hover:underline block w-full mb-4">Weitere Termine für {name} eintragen</button>
-                            <button onClick={() => { setStep(1); setName(""); setNameVerifiziert(false); setUnverifiedPrompt(false); setNeueEintraege([{ id: crypto.randomUUID(), type: 'single', start: '', end: '' }]); }} className="text-gray-700 font-bold hover:underline block w-full mb-4">Für ein weiteres Kind eintragen</button>
+                            <button onClick={() => { setStep(1); setName(""); setNameVerifiziert(false); setNameHash(""); setNameErrorState(null); setNeueEintraege([{ id: crypto.randomUUID(), type: 'single', start: '', end: '' }]); }} className="text-gray-700 font-bold hover:underline block w-full mb-4">Für ein weiteres Kind eintragen</button>
                             <button onClick={() => vm.setRoute('landing')} className="text-gray-500 font-medium">Zurück zur Startseite</button>
                         </div>
                         <LegalFooter className="mt-6" />
@@ -3000,28 +3015,33 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                                             type="text"
                                             autoComplete="name"
                                             value={name}
-                                            onChange={e => { setName(e.target.value); setUnverifiedPrompt(false); }}
+                                            onChange={e => { setName(e.target.value); setNameErrorState(null); }}
                                             onKeyDown={e => e.key === 'Enter' && handleNameSubmit()}
                                             placeholder="Vor- und Nachname..."
                                             className="w-full border-b border-gray-300 focus:border-red-500 pb-2 text-lg outline-none bg-transparent transition-colors"
                                         />
 
-                                        {unverifiedPrompt && (
-                                            <div className="mt-5 p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs space-y-2.5">
-                                                <div className="font-bold flex items-center text-sm text-amber-800">
-                                                    <i className="fa-solid fa-triangle-exclamation mr-2"></i>
-                                                    Schreibweise nicht direkt erkannt
+                                        {nameErrorState === 'not_found' && (
+                                            <div className="mt-5 p-4 rounded-xl bg-red-50 border border-red-200 text-red-900 text-xs space-y-2">
+                                                <div className="font-bold flex items-center text-sm text-red-700">
+                                                    <i className="fa-solid fa-ban mr-2"></i>
+                                                    Name nicht auf der Messdienerliste gefunden
                                                 </div>
                                                 <p className="leading-relaxed">
-                                                    Bitte prüfe kurz, ob Vor- und Nachname richtig geschrieben sind (ohne Spitznamen) und ob du die Seite über den aktuellen Link aus der WhatsApp-Gruppe geöffnet hast. Falls alles stimmt, kannst du trotzdem fortfahren – die Leitung ordnet deine Meldung dann direkt zu.
+                                                    Zum Schutz vor unbefugten Einträgen kann der Briefkasten nur mit einem hinterlegten Messdiener-Namen genutzt werden. Bitte prüfe die genaue Schreibweise von <strong>Vor- und Nachnamen</strong> (ohne Spitznamen) und öffne die Seite über den aktuellen Link aus der WhatsApp-Gruppe. Falls du neu dabei bist, melde dich bitte kurz bei der Messdienerleitung.
                                                 </p>
-                                                <button
-                                                    type="button"
-                                                    onClick={handleProceedUnverified}
-                                                    className="bg-amber-600 hover:bg-amber-700 text-white font-bold px-4 py-2 rounded-lg transition inline-flex items-center"
-                                                >
-                                                    Name stimmt so – trotzdem weiter <i className="fa-solid fa-arrow-right ml-2"></i>
-                                                </button>
+                                            </div>
+                                        )}
+
+                                        {nameErrorState === 'error' && (
+                                            <div className="mt-5 p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs space-y-2">
+                                                <div className="font-bold flex items-center text-sm text-amber-800">
+                                                    <i className="fa-solid fa-wifi mr-2"></i>
+                                                    Namensprüfung derzeit nicht erreichbar
+                                                </div>
+                                                <p className="leading-relaxed">
+                                                    Die Verbindung zur Datenbank konnte momentan nicht hergestellt werden. Bitte prüfe deine Internetverbindung und versuche es gleich noch einmal.
+                                                </p>
                                             </div>
                                         )}
                                     </div>
@@ -4143,6 +4163,27 @@ ${JSON.stringify(inputData)}`;
                                                             rows="2"
                                                             value={draft.beschreibung || ""}
                                                             onChange={e => updateDraft({ ...draft, beschreibung: e.target.value })}
+                                                            className="w-full border border-gray-200 rounded-xl p-3 text-sm text-gray-700 focus:border-indigo-500"
+                                                        ></textarea>
+                                                    </div>
+                                                    <div>
+                                                        <div className="flex items-center justify-between mb-1">
+                                                            <label className="block text-xs font-bold text-gray-400 uppercase">Hinweis-Text (Info-Box vor Start)</label>
+                                                            {(draft.hinweisText !== undefined && draft.hinweisText !== DEFAULT_FESTTAGS_HINWEIS) && (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => updateDraft({ ...draft, hinweisText: DEFAULT_FESTTAGS_HINWEIS })}
+                                                                    className="text-[11px] font-bold text-indigo-600 hover:underline"
+                                                                >
+                                                                    Standard-Hinweis wiederherstellen
+                                                                </button>
+                                                            )}
+                                                        </div>
+                                                        <textarea
+                                                            rows="2"
+                                                            value={draft.hinweisText !== undefined ? draft.hinweisText : DEFAULT_FESTTAGS_HINWEIS}
+                                                            onChange={e => updateDraft({ ...draft, hinweisText: e.target.value })}
+                                                            placeholder="Optionaler Hinweis-Text (leer lassen, um die Hinweis-Box auszublenden)..."
                                                             className="w-full border border-gray-200 rounded-xl p-3 text-sm text-gray-700 focus:border-indigo-500"
                                                         ></textarea>
                                                     </div>
