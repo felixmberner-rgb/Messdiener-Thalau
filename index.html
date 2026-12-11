@@ -289,45 +289,29 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
             return `${parts.slice(0, -1).join(" ")} ${last.charAt(0)}.`;
         };
 
-        // =========================================================================
-        // 1C. FESTTAGSUMFRAGEN: VORLAGEN, MEHRFACH-AUFGABEN, DEADLINE & LIVE-AMPEL
-        // =========================================================================
-        const DEFAULT_FESTTAGS_HINWEIS = "Dies ist keine feste Buchung! Gib auf den nächsten Seiten einfach an, wann du Zeit hast. Wir erstellen danach einen fairen Plan, damit möglichst alle dran kommen.";
-
-        const SCHNELL_AUFGABEN = [
-            "Kreuz", "Flambeau", "Weihrauchfass", "Schiffchen", "Gabenbereitung",
-            "Kollekte", "Kollekte & Flambeau", "Klapper", "Osterbildchen", "Osterkerze tragen",
-            "Wachsstecker", "Kerzen anzünden", "Klingeln", "Fahne (Grün)", "Fahne (Gelb)",
-            "Fahne (Rot)", "Kinderfahne", "Laternen", "Normaler Dienst"
-        ];
-
-        const getDefaultTaskCount = (aufgabeName) => {
-            const lower = (aufgabeName || "").trim().toLowerCase();
-            if (!lower) return 1;
-            if (
-                lower.includes("kreuz") ||
-                lower.includes("weihrauch") ||
-                lower.includes("schiffchen") ||
-                lower.includes("osterkerze") ||
-                lower.includes("klingel")
-            ) {
-                return 1;
+        const resolveGroupName = (rawGruppe, minisList = [], gruppenListe = []) => {
+            const cleaned = (rawGruppe || "").replace(/^gruppe\s*/i, "").trim();
+            if (cleaned && cleaned !== "Z" && cleaned.toLowerCase() !== "ohne gruppe") {
+                const exactMatch = (gruppenListe || []).find(g => (g.name || "").trim().toLowerCase() === cleaned.toLowerCase());
+                return exactMatch ? exactMatch.name : cleaned;
             }
-            if (
-                lower.includes("gabenbereitung") ||
-                lower.includes("flambeau") ||
-                lower.includes("kollekte") ||
-                lower.includes("fahne") ||
-                lower.includes("laterne") ||
-                lower.includes("klapper") ||
-                lower.includes("osterbildchen") ||
-                lower.includes("wachsstecker") ||
-                lower.includes("kerzen") ||
-                lower.includes("normaler dienst")
-            ) {
-                return 2;
+            if (Array.isArray(minisList) && minisList.length > 0 && Array.isArray(gruppenListe) && gruppenListe.length > 0) {
+                let bestGroup = null;
+                let bestScore = 0;
+                gruppenListe.forEach(g => {
+                    const memberSet = new Set((g.mitglieder || []).map(m => normalizeMiniName(m)));
+                    let score = 0;
+                    minisList.forEach(m => {
+                        if (memberSet.has(normalizeMiniName(m))) score++;
+                    });
+                    if (score > bestScore) {
+                        bestScore = score;
+                        bestGroup = g.name;
+                    }
+                });
+                if (bestGroup && bestScore > 0) return bestGroup;
             }
-            return 1;
+            return "Ohne Gruppe";
         };
 
         const getTaskTargetCount = (gd, aufgabeName) => {
@@ -1264,16 +1248,26 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                 if (overrides.wartungsNachricht !== undefined) setWartungsNachricht(nextMsg);
                 const token = await ensureValidToken('admin');
                 if (!token) return false;
-                const ok = await syncDoc('public_config', {
-                    planGeneriertBis: { stringValue: nextPlanBis },
-                    wartungsmodus: { booleanValue: nextWartung },
-                    wartungsNachricht: { stringValue: nextMsg }
-                }, token);
-                if (ok) {
-                    publicConfigDocExistsRef.current = true;
-                    loadedDocsRef.current.public_config = true;
+                const tasks = [
+                    syncDoc('public_config', {
+                        planGeneriertBis: { stringValue: nextPlanBis },
+                        wartungsmodus: { booleanValue: nextWartung },
+                        wartungsNachricht: { stringValue: nextMsg }
+                    }, token).then(ok => {
+                        if (ok) {
+                            publicConfigDocExistsRef.current = true;
+                            loadedDocsRef.current.public_config = true;
+                        }
+                        return ok;
+                    })
+                ];
+                if (overrides.planGeneriertBis !== undefined && loadedDocsRef.current.config) {
+                    tasks.push(patchDocFields('config', {
+                        planGeneriertBis: { stringValue: nextPlanBis }
+                    }, ['planGeneriertBis'], token));
                 }
-                return ok;
+                const results = await Promise.all(tasks);
+                return results[0];
             };
 
             const saveGemeindeCodeNow = async (newCodeStr) => {
@@ -1813,6 +1807,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                 let loadedGruppen = null;
                 let loadedCode = '';
                 let loadedEinwilligungen = [];
+                let loadedPlanDienste = null;
                 let legacyConfigFields = null;
 
                 const fetchDoc = async (docName, setter, parser, isCritical = true, docKey = null) => { 
@@ -1884,27 +1879,43 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                             if (f.planDataJson?.stringValue) {
                                 const parsed = JSON.parse(f.planDataJson.stringValue);
                                 if (parsed && parsed.length > 0) {
-                                    const nurGottesdienste = parsed.filter(item => item.art === 'gottesdienst').map(d => ({
-                                        id: safeUUID(),
-                                        datum: d.datum || "",
-                                        wochentag: d.wochentag || "",
-                                        uhrzeit: d.uhrzeit || "",
-                                        anlass: d.typ || d.anlass || "Hl. Messe",
-                                        gruppe: d.gruppe && d.gruppe !== "Z" && d.gruppe !== "" ? d.gruppe : "Ohne Gruppe",
-                                        minis: d.messdiener && d.messdiener !== "-" ? d.messdiener.split(',').map(n => n.trim()) : (d.minis || []),
-                                        manuellerBedarf: d.manuellerBedarf || null,
-                                        manuellerText: d.manuellerText || null,
-                                        isFromPfarrbuero: false
-                                    }));
+                                    const nurGottesdienste = parsed.filter(item => item.art === 'gottesdienst').map(d => {
+                                        const minisArr = d.messdiener && d.messdiener !== "-" ? d.messdiener.split(',').map(n => n.trim()).filter(Boolean) : (d.minis || []);
+                                        return {
+                                            id: safeUUID(),
+                                            datum: d.datum || "",
+                                            wochentag: d.wochentag || "",
+                                            uhrzeit: d.uhrzeit || "",
+                                            anlass: d.typ || d.anlass || "Hl. Messe",
+                                            rawGruppe: d.gruppe || "",
+                                            gruppe: resolveGroupName(d.gruppe, minisArr, loadedGruppen || []),
+                                            minis: minisArr,
+                                            manuellerBedarf: d.manuellerBedarf || null,
+                                            manuellerText: d.manuellerText || null,
+                                            isFromPfarrbuero: false
+                                        };
+                                    });
                                     if (nurGottesdienste.length > 0) {
-                                        setDienste(nurGottesdienste);
-                                        setAppState('assigned');
+                                        loadedPlanDienste = nurGottesdienste;
                                     }
                                 }
                             }
                         }, f => f, false),
                         refreshInboxes(explicitToken)
                     ]);
+
+                    if (loadedPlanDienste && loadedPlanDienste.length > 0) {
+                        const effectiveGroups = loadedGruppen || gruppen;
+                        const resolvedDienste = loadedPlanDienste.map(d => {
+                            const { rawGruppe, ...rest } = d;
+                            return {
+                                ...rest,
+                                gruppe: resolveGroupName(rawGruppe, d.minis, effectiveGroups)
+                            };
+                        });
+                        setDienste(resolvedDienste);
+                        setAppState('assigned');
+                    }
 
                     if (!publicConfigDocExistsRef.current && loadedDocsRef.current.public_config) {
                         const migratedPlanBis = legacyConfigFields?.planGeneriertBis?.stringValue ?? planGeneriertBis;
@@ -5599,6 +5610,10 @@ ${JSON.stringify(inputData)}`;
             const [editingDienst, setEditingDienst] = useState(null);
             const [pdfAbbreviateNames, setPdfAbbreviateNames] = useState(false);
             const [pdfPreviewUrl, setPdfPreviewUrl] = useState(null);
+            const [applyingAbw, setApplyingAbw] = useState(false);
+            const [vormerkModalOpen, setVormerkModalOpen] = useState(false);
+            const [vormerkLoading, setVormerkLoading] = useState(false);
+            const [selectedVormerkIds, setSelectedVormerkIds] = useState([]);
 
             useEffect(() => {
                 if (!vm.pdfFile) {
@@ -5609,6 +5624,42 @@ ${JSON.stringify(inputData)}`;
                 setPdfPreviewUrl(url);
                 return () => URL.revokeObjectURL(url);
             }, [vm.pdfFile]);
+
+            const formatIsoGerman = (isoStr) => {
+                if (!isoStr) return "";
+                const p = isoStr.split('-');
+                return p.length === 3 ? `${p[2]}.${p[1]}.${p[0]}` : isoStr;
+            };
+
+            const getPlanMaxIso = (diensteList = vm.dienste) => {
+                let maxD = null;
+                (diensteList || []).forEach(d => {
+                    const parsed = vm.parseDateStr(d.datum);
+                    if (parsed && (!maxD || parsed > maxD)) maxD = parsed;
+                });
+                if (!maxD) return "";
+                return `${maxD.getFullYear()}-${String(maxD.getMonth() + 1).padStart(2, '0')}-${String(maxD.getDate()).padStart(2, '0')}`;
+            };
+
+            const syncPlanToCloud = async (diensteList, explicitToken = null) => {
+                const token = explicitToken || await vm.ensureValidToken('admin');
+                if (!token) return false;
+                const planForCloud = (diensteList || []).map(d => ({
+                    art: 'gottesdienst',
+                    wochentag: d.wochentag,
+                    datum: d.datum,
+                    typ: d.anlass,
+                    uhrzeit: d.uhrzeit,
+                    gruppe: d.gruppe,
+                    messdiener: (d.minis || []).join(', ') || "-",
+                    manuellerBedarf: d.manuellerBedarf || null,
+                    manuellerText: d.manuellerText || null
+                }));
+                return vm.syncDoc('aktuellerPlan', {
+                    planDataJson: { stringValue: JSON.stringify(planForCloud) },
+                    timestamp: { stringValue: Date.now().toString() }
+                }, token);
+            };
 
             const getWeekIdentifier = (dateStr) => { 
                 const d = vm.parseDateStr(dateStr); if (!d) return safeUUID(); 
@@ -5625,14 +5676,31 @@ ${JSON.stringify(inputData)}`;
                     const tA = da ? da.getTime() : 0; const tB = db ? db.getTime() : 0;
                     if (tA === tB) return vm.normalizeTime(a.uhrzeit).localeCompare(vm.normalizeTime(b.uhrzeit)); return tA - tB; 
                 });
+                const pickBlockGroup = (diensteInWeek) => {
+                    let counts = {};
+                    diensteInWeek.forEach(d => {
+                        const gName = resolveGroupName(d.gruppe, d.minis, vm.gruppen);
+                        if (gName && gName !== "Z" && gName !== "Ohne Gruppe") {
+                            counts[gName] = (counts[gName] || 0) + 1;
+                        }
+                    });
+                    if (Object.keys(counts).length > 0) {
+                        return Object.keys(counts).reduce((a, b) => counts[a] > counts[b] ? a : b);
+                    }
+                    return "Ohne Gruppe";
+                };
                 for (let dienst of sorted) {
                     const w = getWeekIdentifier(dienst.datum);
                     if (w !== currentWeek) {
-                        if (currentWeek !== null) { let counts = {}; currentDienste.forEach(d => { if (d.gruppe && d.gruppe !== "Z") counts[d.gruppe] = (counts[d.gruppe] || 0) + 1; }); bloecke.push({ id: currentWeek, gruppe: Object.keys(counts).length ? Object.keys(counts).reduce((a,b) => counts[a] > counts[b] ? a : b) : ((vm.gruppen||[])[0]?.name || "A"), dienste: currentDienste }); }
+                        if (currentWeek !== null) {
+                            bloecke.push({ id: currentWeek, gruppe: pickBlockGroup(currentDienste), dienste: currentDienste });
+                        }
                         currentWeek = w; currentDienste = [dienst];
                     } else currentDienste.push(dienst);
                 }
-                if (currentWeek !== null) { let counts = {}; currentDienste.forEach(d => { if (d.gruppe && d.gruppe !== "Z") counts[d.gruppe] = (counts[d.gruppe] || 0) + 1; }); bloecke.push({ id: currentWeek, gruppe: Object.keys(counts).length ? Object.keys(counts).reduce((a,b) => counts[a] > counts[b] ? a : b) : ((vm.gruppen||[])[0]?.name || "A"), dienste: currentDienste }); }
+                if (currentWeek !== null) {
+                    bloecke.push({ id: currentWeek, gruppe: pickBlockGroup(currentDienste), dienste: currentDienste });
+                }
                 return bloecke;
             };
 
@@ -5756,23 +5824,240 @@ ${JSON.stringify(inputData)}`;
                     }
                     vm.setAppState('assigned'); 
                     
-                    const planForCloud = neueDienste.map(d => ({
-                        art: 'gottesdienst',
-                        wochentag: d.wochentag,
-                        datum: d.datum,
-                        typ: d.anlass,
-                        uhrzeit: d.uhrzeit,
-                        gruppe: d.gruppe,
-                        messdiener: (d.minis||[]).join(', ') || "-",
-                        manuellerBedarf: d.manuellerBedarf || null,
-                        manuellerText: d.manuellerText || null
-                    }));
-                    await vm.syncDoc('aktuellerPlan', { planDataJson: { stringValue: JSON.stringify(planForCloud) }, timestamp: { stringValue: Date.now().toString() } }, token);
+                    await syncPlanToCloud(neueDienste, token);
                 } catch (e) {
                     vm.showToast("Fehler beim Abrufen der aktuellen Abwesenheiten aus der Cloud!", "error");
                 } finally {
                     vm.setLaedt(false);
                 }
+            };
+
+            const handleToggleAbwesenheitsSperre = async () => {
+                if (vm.planGeneriertBis) {
+                    const ok = await vm.savePublicConfigNow({ planGeneriertBis: "" });
+                    if (ok) {
+                        vm.showToast("Abwesenheitssperre aufgehoben – Einträge sind jetzt ohne Warnung möglich.", "success");
+                    } else {
+                        vm.showToast("Fehler beim Aufheben der Sperre.", "error");
+                    }
+                } else {
+                    const maxIso = getPlanMaxIso();
+                    if (!maxIso) {
+                        vm.showToast("Kein gültiges Enddatum im Plan gefunden.", "error");
+                        return;
+                    }
+                    const ok = await vm.savePublicConfigNow({ planGeneriertBis: maxIso });
+                    if (ok) {
+                        vm.showToast(`Abwesenheitssperre bis ${formatIsoGerman(maxIso)} wieder aktiviert.`, "success");
+                    } else {
+                        vm.showToast("Fehler beim Aktivieren der Sperre.", "error");
+                    }
+                }
+            };
+
+            const handleApplyNewAbsencesToExistingPlan = async () => {
+                if (applyingAbw) return;
+                setApplyingAbw(true);
+                try {
+                    const token = await vm.ensureValidToken('admin');
+                    if (!token) return;
+
+                    const [abwFields, wochenFields, grpFields] = await Promise.all([
+                        vm.fetchRawDocFields('urlaubsAbwesenheiten', 'admin', token),
+                        vm.fetchRawDocFields('wochenAbwesenheiten', 'admin', token),
+                        vm.fetchRawDocFields('gruppen', 'admin', token)
+                    ]);
+
+                    const aktuelleUrlaube = abwFields.dataJson?.stringValue ? JSON.parse(abwFields.dataJson.stringValue) : vm.abwesenheiten;
+                    const aktuelleWochenAbw = wochenFields.abwesenheitenJson?.stringValue ? JSON.parse(wochenFields.abwesenheitenJson.stringValue) : vm.regelmaessigeAbwesenheiten;
+                    const aktuelleGruppen = grpFields.gruppenJson?.stringValue ? JSON.parse(grpFields.gruppenJson.stringValue) : vm.gruppen;
+
+                    vm.setAbwesenheiten(aktuelleUrlaube);
+                    vm.setRegelmaessigeAbwesenheiten(aktuelleWochenAbw);
+                    vm.setGruppen(aktuelleGruppen);
+
+                    const isMiniAbsentOnDate = (miniName, parsedD) => {
+                        if (!parsedD) return false;
+                        const regAbw = (aktuelleWochenAbw || []).find(ra => normalizeMiniName(ra.name) === normalizeMiniName(miniName));
+                        if (regAbw && (regAbw.wochentage || []).includes(parsedD.getDay() === 0 ? 1 : parsedD.getDay() + 1)) {
+                            return true;
+                        }
+                        const urlaub = (aktuelleUrlaube || []).find(ab => {
+                            if (normalizeMiniName(ab.name) !== normalizeMiniName(miniName)) return false;
+                            const s = new Date(ab.start);
+                            const e = new Date(ab.end || ab.start);
+                            s.setHours(0, 0, 0, 0);
+                            e.setHours(23, 59, 59, 999);
+                            return parsedD >= s && parsedD <= e;
+                        });
+                        return Boolean(urlaub);
+                    };
+
+                    // Zähle bestehende Einsätze im aktuellen Plan für fairen Ersatz
+                    const planCounts = {};
+                    (vm.dienste || []).forEach(d => {
+                        (d.minis || []).forEach(m => {
+                            planCounts[m] = (planCounts[m] || 0) + 1;
+                        });
+                    });
+
+                    let replacedCount = 0;
+                    let unfilledCount = 0;
+
+                    const updatedDienste = (vm.dienste || []).map(d => {
+                        if (d.manuellerText || !Array.isArray(d.minis) || d.minis.length === 0) return d;
+                        const parsedD = vm.parseDateStr(d.datum);
+                        if (!parsedD) return d;
+
+                        const verbleibende = d.minis.filter(m => !isMiniAbsentOnDate(m, parsedD));
+                        const removed = d.minis.length - verbleibende.length;
+                        if (removed === 0) return d;
+
+                        d.minis.forEach(m => {
+                            if (!verbleibende.includes(m)) {
+                                planCounts[m] = Math.max(0, (planCounts[m] || 1) - 1);
+                            }
+                        });
+
+                        const effGroup = resolveGroupName(d.gruppe, verbleibende, aktuelleGruppen);
+                        const groupObj = (aktuelleGruppen || []).find(gr => gr.name === effGroup);
+                        let replacements = [];
+
+                        if (groupObj && Array.isArray(groupObj.mitglieder)) {
+                            const candidates = groupObj.mitglieder
+                                .filter(m => !verbleibende.some(vmName => normalizeMiniName(vmName) === normalizeMiniName(m)))
+                                .filter(m => !isMiniAbsentOnDate(m, parsedD))
+                                .sort((a, b) => {
+                                    const diff = (planCounts[a] || 0) - (planCounts[b] || 0);
+                                    if (diff !== 0) return diff;
+                                    return Math.random() - 0.5;
+                                });
+
+                            replacements = candidates.slice(0, removed);
+                            replacements.forEach(r => {
+                                planCounts[r] = (planCounts[r] || 0) + 1;
+                            });
+                        }
+
+                        replacedCount += replacements.length;
+                        unfilledCount += Math.max(0, removed - replacements.length);
+
+                        return {
+                            ...d,
+                            gruppe: effGroup,
+                            minis: [...verbleibende, ...replacements]
+                        };
+                    });
+
+                    vm.setDienste(updatedDienste);
+                    await syncPlanToCloud(updatedDienste, token);
+
+                    const maxIso = getPlanMaxIso(updatedDienste);
+                    if (maxIso) {
+                        await vm.savePublicConfigNow({ planGeneriertBis: maxIso });
+                    }
+
+                    if (replacedCount === 0 && unfilledCount === 0) {
+                        vm.showToast("Keine Überschneidungen gefunden – alle eingeteilten Messdiener sind verfügbar.", "info");
+                    } else if (unfilledCount > 0) {
+                        vm.showToast(`${replacedCount} abwesende Messdiener ersetzt, ${unfilledCount} Platz/Plätze konnten mangels Verfügbarkeit nicht neu besetzt werden.`, "info");
+                    } else {
+                        vm.showToast(`${replacedCount} abwesende Messdiener wurden erfolgreich durch Ersatz besetzt!`, "success");
+                    }
+                } catch (e) {
+                    vm.showToast("Fehler beim Anwenden der Abwesenheiten: " + e.message, "error");
+                } finally {
+                    setApplyingAbw(false);
+                }
+            };
+
+            const openVormerkungenMergeModal = async () => {
+                if (vormerkLoading) return;
+                setVormerkLoading(true);
+                try {
+                    const token = await vm.ensureValidToken('admin');
+                    if (!token) return;
+                    const fields = await vm.fetchRawDocFields('vormerkungen', 'admin', token);
+                    let cloudVormerkungen = [];
+                    if (fields.vormerkungenJson?.stringValue) {
+                        cloudVormerkungen = JSON.parse(fields.vormerkungenJson.stringValue);
+                        if (!Array.isArray(cloudVormerkungen)) cloudVormerkungen = [];
+                    }
+                    vm.setVormerkungen(cloudVormerkungen);
+
+                    if (cloudVormerkungen.length === 0) {
+                        vm.showToast("Keine Vormerkungen vorhanden. Bitte zuerst in der Festtagsumfrage „In Vormerkungen speichern“ klicken.", "info");
+                        return;
+                    }
+
+                    // Bevorzugt Festtags-Vormerkungen vorauswählen
+                    const festtagsIds = cloudVormerkungen.filter(v => Boolean(v.festtagsUmfrageId)).map(v => v.id);
+                    setSelectedVormerkIds(festtagsIds.length > 0 ? festtagsIds : cloudVormerkungen.map(v => v.id));
+                    setVormerkModalOpen(true);
+                } catch (e) {
+                    vm.showToast("Fehler beim Laden der Vormerkungen!", "error");
+                } finally {
+                    setVormerkLoading(false);
+                }
+            };
+
+            const findMatchingDienstIndex = (diensteList, v) => {
+                const vTime = vm.normalizeTime(v.uhrzeit || "");
+                // 1. Exakter Treffer über Datum + Uhrzeit
+                let idx = diensteList.findIndex(d => d.datum === v.datum && vTime && vm.normalizeTime(d.uhrzeit || "") === vTime);
+                if (idx !== -1) return idx;
+                // 2. Treffer über Datum + Anlass (falls Uhrzeit abweicht oder leer)
+                if (v.anlass) {
+                    idx = diensteList.findIndex(d => d.datum === v.datum && (d.anlass || "").trim().toLowerCase() === (v.anlass || "").trim().toLowerCase());
+                    if (idx !== -1) return idx;
+                }
+                // 3. Treffer über Datum, falls Vormerkung keine Uhrzeit hat oder Platzhalter-Hinweis gesetzt ist
+                idx = diensteList.findIndex(d => d.datum === v.datum && (!vTime || v.uhrzeit === "Ganztägig" || Boolean(d.manuellerText)));
+                return idx;
+            };
+
+            const handleApplySelectedVormerkungen = async () => {
+                const toApply = (vm.vormerkungen || []).filter(v => selectedVormerkIds.includes(v.id));
+                if (toApply.length === 0) {
+                    vm.showToast("Bitte mindestens eine Vormerkung auswählen.", "error");
+                    return;
+                }
+                let nextDienste = [...(vm.dienste || [])];
+                let updatedCount = 0;
+                let addedCount = 0;
+
+                toApply.forEach(v => {
+                    const matchIdx = findMatchingDienstIndex(nextDienste, v);
+                    if (matchIdx !== -1) {
+                        nextDienste[matchIdx] = {
+                            ...nextDienste[matchIdx],
+                            minis: [...(v.minis || [])],
+                            manuellerBedarf: null,
+                            manuellerText: null,
+                            isFromPfarrbuero: Boolean(v.isFromPfarrbuero)
+                        };
+                        updatedCount++;
+                    } else {
+                        nextDienste.push({
+                            id: safeUUID(),
+                            datum: v.datum || "",
+                            wochentag: v.wochentag || "Sonntag",
+                            uhrzeit: vm.normalizeTime(v.uhrzeit || ""),
+                            anlass: v.anlass || "Festgottesdienst",
+                            gruppe: "Ohne Gruppe",
+                            minis: [...(v.minis || [])],
+                            manuellerBedarf: null,
+                            manuellerText: null,
+                            isFromPfarrbuero: Boolean(v.isFromPfarrbuero)
+                        });
+                        addedCount++;
+                    }
+                });
+
+                vm.setDienste(nextDienste);
+                await syncPlanToCloud(nextDienste);
+                setVormerkModalOpen(false);
+                vm.showToast(`Festtags-Vormerkungen übernommen (${updatedCount} aktualisiert, ${addedCount} neu hinzugefügt)!`, "success");
             };
 
             const exportierePDF = async () => {
@@ -5895,15 +6180,81 @@ ${JSON.stringify(inputData)}`;
                             </div>
                         )}
                         {vm.appState === 'assigned' && (
-                            <div className="flex flex-col h-full justify-center">
-                                <h2 className="text-2xl font-bold text-gray-900 mb-2">3. Fertig!</h2>
-                                <p className="text-gray-500 text-sm mb-5">Der Plan ist erstellt. Du kannst manuell korrigieren (Klick auf Kachel) oder das PDF herunterladen.</p>
-                                <label className="flex items-center space-x-2.5 text-xs font-semibold text-gray-700 mb-5 cursor-pointer bg-gray-50 p-3 rounded-xl border border-gray-200">
-                                    <input type="checkbox" checked={pdfAbbreviateNames} onChange={e => setPdfAbbreviateNames(e.target.checked)} className="w-4 h-4 accent-blue-600" />
-                                    <span>Nachnamen im PDF abkürzen (z. B. Max M.)</span>
-                                </label>
-                                <button onClick={exportierePDF} className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-xl shadow-md transition mb-4"><i className="fa-solid fa-print mr-2"></i>Als PDF exportieren</button>
-                                <button onClick={resetApp} className="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold py-3 rounded-xl transition">Neuen Plan erstellen</button>
+                            <div className="flex flex-col h-full justify-between overflow-y-auto space-y-5">
+                                <div>
+                                    <h2 className="text-2xl font-bold text-gray-900 mb-2">3. Fertig!</h2>
+                                    <p className="text-gray-500 text-sm mb-4">Der Plan ist erstellt. Du kannst manuell korrigieren (Klick auf Kachel) oder das PDF herunterladen.</p>
+                                    <label className="flex items-center space-x-2.5 text-xs font-semibold text-gray-700 mb-4 cursor-pointer bg-gray-50 p-3 rounded-xl border border-gray-200">
+                                        <input type="checkbox" checked={pdfAbbreviateNames} onChange={e => setPdfAbbreviateNames(e.target.checked)} className="w-4 h-4 accent-blue-600" />
+                                        <span>Nachnamen im PDF abkürzen (z. B. Max M.)</span>
+                                    </label>
+                                    <button onClick={exportierePDF} className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3.5 rounded-xl shadow-md transition mb-3"><i className="fa-solid fa-print mr-2"></i>Als PDF exportieren</button>
+
+                                    <div className="bg-purple-50/70 border border-purple-200 rounded-2xl p-4 mb-3 space-y-2.5">
+                                        <div className="text-xs font-bold text-purple-950 flex items-center">
+                                            <i className="fa-solid fa-star text-purple-600 mr-2"></i>Festtagsumfragen &amp; Vormerkungen
+                                        </div>
+                                        <p className="text-[11px] text-purple-800 leading-relaxed">
+                                            Füge ausgewertete Festtags-Einteilungen nachträglich zum Plan hinzu und ersetze Platzhalter-Hinweise.
+                                        </p>
+                                        <button
+                                            type="button"
+                                            onClick={openVormerkungenMergeModal}
+                                            disabled={vormerkLoading}
+                                            className="w-full bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white font-bold py-2.5 px-3 rounded-xl text-xs transition shadow-sm flex items-center justify-center"
+                                        >
+                                            {vormerkLoading ? <i className="fa-solid fa-circle-notch fa-spin mr-2"></i> : <i className="fa-solid fa-calendar-plus mr-2"></i>}
+                                            Festtags-Vormerkungen einfügen
+                                        </button>
+                                    </div>
+
+                                    <div className="bg-amber-50/80 border border-amber-200 rounded-2xl p-4 space-y-2.5">
+                                        <div className="flex items-center justify-between gap-2">
+                                            <span className="text-xs font-bold text-amber-950 flex items-center">
+                                                <i className="fa-solid fa-user-clock text-amber-600 mr-2"></i>Abwesenheitssperre
+                                            </span>
+                                            <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${vm.planGeneriertBis ? 'bg-amber-200 text-amber-900' : 'bg-emerald-100 text-emerald-800'}`}>
+                                                {vm.planGeneriertBis ? `Aktiv bis ${formatIsoGerman(vm.planGeneriertBis)}` : 'Aufgehoben'}
+                                            </span>
+                                        </div>
+                                        <p className="text-[11px] text-amber-900 leading-relaxed">
+                                            {vm.planGeneriertBis
+                                                ? "Eltern erhalten derzeit einen Warnhinweis für diesen Zeitraum. Du kannst die Sperre aufheben und neue Abwesenheiten später anwenden."
+                                                : "Die Sperre ist aufgehoben – neue Abwesenheiten können eingetragen und danach auf diesen Plan angewendet werden."}
+                                        </p>
+                                        {(vm.abwesenheitenEingang || []).length > 0 && (
+                                            <button
+                                                type="button"
+                                                onClick={() => vm.setActiveTab('abwesenheiten_admin')}
+                                                className="w-full text-left bg-red-100 hover:bg-red-200 text-red-900 text-[11px] font-bold px-3 py-2 rounded-lg transition flex items-center justify-between"
+                                            >
+                                                <span><i className="fa-solid fa-inbox mr-1.5"></i>{vm.abwesenheitenEingang.length} neue im Posteingang</span>
+                                                <span>Prüfen &rarr;</span>
+                                            </button>
+                                        )}
+                                        <div className="flex flex-col gap-2 pt-0.5">
+                                            <button
+                                                type="button"
+                                                onClick={handleToggleAbwesenheitsSperre}
+                                                className={`w-full font-bold py-2 px-3 rounded-xl text-xs transition border ${vm.planGeneriertBis ? 'bg-white hover:bg-amber-100 text-amber-900 border-amber-300' : 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600'}`}
+                                            >
+                                                <i className={`fa-solid ${vm.planGeneriertBis ? 'fa-lock-open' : 'fa-lock'} mr-1.5`}></i>
+                                                {vm.planGeneriertBis ? "Sperre für diesen Plan aufheben" : "Sperre wieder aktivieren"}
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={handleApplyNewAbsencesToExistingPlan}
+                                                disabled={applyingAbw}
+                                                className="w-full bg-gray-900 hover:bg-black disabled:opacity-50 text-white font-bold py-2.5 px-3 rounded-xl text-xs transition shadow-sm flex items-center justify-center"
+                                            >
+                                                {applyingAbw ? <i className="fa-solid fa-circle-notch fa-spin mr-1.5"></i> : <i className="fa-solid fa-arrows-rotate mr-1.5"></i>}
+                                                {applyingAbw ? "Wende an..." : "Neue Abwesenheiten anwenden"}
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <button onClick={resetApp} className="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold py-3 rounded-xl transition shrink-0">Neuen Plan erstellen</button>
                             </div>
                         )}
                     </div>
@@ -5924,24 +6275,13 @@ ${JSON.stringify(inputData)}`;
                                                 const nextDienste = vm.dienste.map(d => block.dienste.find(bd => bd.id === d.id) ? {...d, gruppe: newG} : d);
                                                 vm.setDienste(nextDienste);
                                                 if (vm.appState === 'assigned') {
-                                                    const token = await vm.ensureValidToken('admin');
-                                                    if (token) {
-                                                        const planForCloud = nextDienste.map(d => ({
-                                                            art: 'gottesdienst',
-                                                            wochentag: d.wochentag,
-                                                            datum: d.datum,
-                                                            typ: d.anlass,
-                                                            uhrzeit: d.uhrzeit,
-                                                            gruppe: d.gruppe,
-                                                            messdiener: (d.minis || []).join(', ') || "-",
-                                                            manuellerBedarf: d.manuellerBedarf || null,
-                                                            manuellerText: d.manuellerText || null
-                                                        }));
-                                                        await vm.syncDoc('aktuellerPlan', { planDataJson: { stringValue: JSON.stringify(planForCloud) }, timestamp: { stringValue: Date.now().toString() } }, token);
-                                                    }
+                                                    await syncPlanToCloud(nextDienste);
                                                 }
                                             }}>
                                                 <option value="Ohne Gruppe">Nicht zugeordnet</option>
+                                                {block.gruppe && block.gruppe !== "Ohne Gruppe" && !(vm.gruppen || []).some(g => g.name === block.gruppe) && (
+                                                    <option value={block.gruppe}>Gruppe {block.gruppe}</option>
+                                                )}
                                                 {(vm.gruppen||[]).map(g => <option key={g.name} value={g.name}>Gruppe {g.name}</option>)}
                                             </select>
                                         </div>
@@ -5956,444 +6296,77 @@ ${JSON.stringify(inputData)}`;
                         </div>
                     </div>
                     {editingDienst && <DienstEditOverlay dienst={editingDienst} onClose={() => setEditingDienst(null)} />}
-                </div>
-            );
-        }
 
-        function ProzessionenView() {
-            const vm = useViewModel();
-            const [selectedId, setSelectedId] = useState(null);
-            
-            const sorted = [...(vm.prozessionen || [])].sort((a, b) => { 
-                const da = vm.parseDateStr(a.datum); const db = vm.parseDateStr(b.datum); 
-                return (da ? da.getTime() : 0) - (db ? db.getTime() : 0); 
-            });
-
-            const exportiereProzession = (proz) => {
-                const { jsPDF } = window.jspdf; const doc = new jsPDF(); let y = 20;
-                doc.setFontSize(22); doc.setFont("helvetica", "bold"); doc.text(`Prozession: ${proz.titel}`, 105, y, { align: "center" }); y += 10;
-                doc.setFontSize(14); doc.setFont("helvetica", "normal"); doc.setTextColor(100, 100, 100); doc.text(proz.datum || "Kein Datum", 105, y, { align: "center" }); y += 20;
-                doc.setTextColor(0, 0, 0); doc.setFontSize(12);
-                const addLine = (label, val1, val2 = null) => { doc.setFont("helvetica", "bold"); doc.text(label + ":", 20, y); doc.setFont("helvetica", "normal"); if (val2 !== null) { doc.text(`${val1 || '-'}  |  ${val2 || '-'}`, 65, y); } else { doc.text(val1 || '-', 65, y); } y += 8; };
-                
-                const fg = Array.isArray(proz.fahneGruenWeiss) ? proz.fahneGruenWeiss : ["",""];
-                const fge = Array.isArray(proz.fahneGelbWeiss1) ? proz.fahneGelbWeiss1 : ["",""];
-                const fl = Array.isArray(proz.flambeaux) ? proz.flambeaux : ["",""];
-                const gb = Array.isArray(proz.gabenbereitung) ? proz.gabenbereitung : ["",""];
-                const kf = Array.isArray(proz.kinderfahnen) ? proz.kinderfahnen : ["",""];
-                const la = Array.isArray(proz.laternen) ? proz.laternen : ["",""];
-                const ko = Array.isArray(proz.kollekte) ? proz.kollekte : ["",""];
-                const frw = Array.isArray(proz.fahneRotWeiss2) ? proz.fahneRotWeiss2 : ["",""];
-
-                addLine("Kreuz", proz.kreuz); y += 2; addLine("Fahnen (Grün)", fg[0], fg[1]);
-                y += 6; doc.setFontSize(10); doc.setTextColor(150,150,150); doc.text("--- Männer ---", 105, y, {align:"center"}); y+=6; doc.setFontSize(12); doc.setTextColor(0,0,0);
-                addLine("Fahnen (Gelb)", fge[0], fge[1]);
-                y += 6; doc.setFontSize(10); doc.setTextColor(150,150,150); doc.text("--- Musikverein ---", 105, y, {align:"center"}); y+=6; doc.setFontSize(12); doc.setTextColor(0,0,0);
-                addLine("Flambeaux", fl[0], fl[1]); addLine("Gabenbereitung", gb[0], gb[1]);
-                y += 6; doc.setFontSize(10); doc.setTextColor(150,150,150); doc.text("--- Kommunionkinder ---", 105, y, {align:"center"}); y+=6; doc.setFontSize(12); doc.setTextColor(0,0,0);
-                addLine("Kinderfahnen", kf[0], kf[1]); addLine("Weihrauch", proz.weihrauch); addLine("Schiffchen", proz.schiffchen);
-                y += 6; doc.setFontSize(10); doc.setTextColor(150,150,150); doc.text("--- Laternen / Himmel ---", 105, y, {align:"center"}); y+=6; doc.setFontSize(12); doc.setTextColor(0,0,0);
-                addLine("Laternen", la[0], la[1]); addLine("Kollekte", ko[0], ko[1]);
-                y += 6; doc.setFontSize(10); doc.setTextColor(150,150,150); doc.text("--- Frauen ---", 105, y, {align:"center"}); y+=6; doc.setFontSize(12); doc.setTextColor(0,0,0);
-                addLine("Fahnen (Rot)", frw[0], frw[1]);
-                doc.save(`Prozession_${(proz.titel||"Neu").replace(/\s+/g, '_')}.pdf`);
-            };
-
-            const handleNew = () => {
-                const nId = safeUUID();
-                vm.setProzessionen([{id: nId, titel: "Neue Prozession", datum: "", gabenbereitung: ["",""], kollekte: ["",""], flambeaux: ["",""], weihrauch: "", schiffchen: "", kreuz: "", fahneGruenWeiss: ["",""], fahneGelbWeiss1: ["",""], kinderfahnen: ["",""], laternen: ["",""], fahneRotWeiss2: ["",""], hiddenMinis: []}, ...(vm.prozessionen||[])]);
-                setSelectedId(nId);
-            };
-
-            return (
-                <div className="flex flex-col md:flex-row h-full w-full overflow-hidden">
-                    <MobileTopBar title="Prozessionen" />
-                    
-                    <div className={`${selectedId ? 'hidden md:flex' : 'flex'} w-full md:w-[300px] bg-white border-r border-gray-200 flex-col h-full z-10 shrink-0`}>
-                        <div className="p-4 md:p-6">
-                            <div className="flex justify-between items-center mb-4">
-                                <h2 className="text-xl md:text-2xl font-bold text-gray-900">Prozessionen</h2>
-                                <button onClick={handleNew} className="bg-purple-600 md:bg-gray-100 text-white md:text-gray-800 font-medium px-4 py-2 rounded-lg border border-transparent md:border-gray-300 text-sm shadow-sm flex items-center">
-                                    <i className="fa-solid fa-plus mr-2"></i>Neu
-                                </button>
-                            </div>
-                            {sorted.length === 0 && (
-                                <p className="text-gray-400 text-sm italic mt-4">Noch keine Prozessionen angelegt.</p>
-                            )}
-                        </div>
-                        <div className="flex-1 overflow-y-auto px-3 pb-6 space-y-2">
-                            {sorted.map(p => (
-                                <button key={p.id} onClick={() => setSelectedId(p.id)} className={`w-full text-left px-4 py-3 rounded-xl border transition ${selectedId === p.id ? 'bg-blue-600 text-white border-blue-600 shadow-sm' : 'bg-gray-50 md:bg-transparent border-gray-200 md:border-transparent hover:bg-gray-100 text-gray-800'}`}>
-                                    <div className="font-bold truncate">{p.titel}</div>
-                                    <div className={`text-sm ${selectedId === p.id ? 'text-blue-100' : 'text-gray-500'}`}>{p.datum || 'Kein Datum'}</div>
-                                </button>
-                            ))}
-                        </div>
-                    </div>
-
-                    <div className={`${!selectedId ? 'hidden md:flex' : 'flex'} flex-1 bg-gray-50/50 p-4 md:p-10 overflow-y-auto flex-col md:flex-row md:space-x-8`}>
-                        {!selectedId ? (
-                            <div className="w-full h-full flex flex-col justify-center items-center text-gray-400">
-                                <i className="fa-solid fa-arrow-pointer text-5xl md:text-7xl mb-4 opacity-50"></i>
-                                <p className="text-lg md:text-xl">Wähle oder erstelle eine Prozession</p>
-                            </div>
-                        ) : (
-                            vm.prozessionen.filter(p => p.id === selectedId).map(proz => {
-                                const update = (field, val) => vm.setProzessionen(vm.prozessionen.map(pr => pr.id === proz.id ? {...pr, [field]: val} : pr));
-                                
-                                const fg = Array.isArray(proz.fahneGruenWeiss) ? proz.fahneGruenWeiss : ["",""];
-                                const fge = Array.isArray(proz.fahneGelbWeiss1) ? proz.fahneGelbWeiss1 : ["",""];
-                                const fl = Array.isArray(proz.flambeaux) ? proz.flambeaux : ["",""];
-                                const gb = Array.isArray(proz.gabenbereitung) ? proz.gabenbereitung : ["",""];
-                                const kf = Array.isArray(proz.kinderfahnen) ? proz.kinderfahnen : ["",""];
-                                const la = Array.isArray(proz.laternen) ? proz.laternen : ["",""];
-                                const ko = Array.isArray(proz.kollekte) ? proz.kollekte : ["",""];
-                                const frw = Array.isArray(proz.fahneRotWeiss2) ? proz.fahneRotWeiss2 : ["",""];
-
-                                const assigned = [...gb, ...fl, ...la, ...ko, proz.weihrauch, proz.schiffchen, proz.kreuz, ...fg, ...fge, ...kf, ...frw].filter(x => x);
-                                const available = vm.alleMinis.filter(m => !assigned.includes(m));
-                                
-                                return (
-                                    <React.Fragment key={proz.id}>
-                                        <div className="flex items-center justify-between mb-4 md:hidden w-full">
-                                            <button onClick={() => setSelectedId(null)} className="text-blue-600 font-bold flex items-center text-sm">
-                                                <i className="fa-solid fa-chevron-left mr-1"></i> Zurück zur Liste
-                                            </button>
-                                        </div>
-                                        <div className="w-full md:w-64 flex flex-col shrink-0 mb-6 md:mb-0">
-                                            <h3 className="font-bold text-gray-700 mb-2">Verfügbare Personen</h3>
-                                            <div className="flex md:flex-col gap-2 overflow-x-auto md:overflow-y-auto pb-2 md:pr-2">
-                                                {available.map(m => <DraggableMini key={m} name={m} />)}
-                                            </div>
-                                        </div>
-                                        <div className="flex-1 bg-white rounded-2xl border border-gray-200 p-4 md:p-8 shadow-sm">
-                                            <div className="flex justify-between items-start mb-8">
-                                                <div>
-                                                    <input type="text" value={proz.titel} onChange={e => update('titel', e.target.value)} className="text-2xl md:text-4xl font-black text-gray-900 border-none outline-none focus:ring-0 p-0 mb-1 w-full bg-transparent" placeholder="Titel..." />
-                                                    <input type="text" value={proz.datum} onChange={e => update('datum', e.target.value)} className="text-lg md:text-xl font-bold text-blue-600 border-none outline-none focus:ring-0 p-0 bg-transparent" placeholder="DD.MM.YYYY" />
-                                                </div>
-                                                <div className="flex space-x-2">
-                                                    <button onClick={() => exportiereProzession(proz)} className="bg-purple-100 hover:bg-purple-200 text-purple-700 px-4 py-2 rounded-lg font-bold transition">
-                                                        <i className="fa-solid fa-print md:mr-2"></i><span className="hidden md:inline">PDF</span>
-                                                    </button>
-                                                    <button 
-                                                        onClick={() => vm.showConfirm("Prozession löschen?", "Möchtest du diese Prozession wirklich löschen?", () => { vm.setProzessionen(vm.prozessionen.filter(p => p.id !== proz.id)); setSelectedId(null); })} 
-                                                        className="bg-red-50 hover:bg-red-100 text-red-500 px-4 py-2 rounded-lg font-bold transition"
-                                                    >
-                                                        <i className="fa-solid fa-trash"></i>
-                                                    </button>
-                                                </div>
-                                            </div>
-                                            <div className="bg-gray-100 p-4 md:p-6 rounded-xl space-y-4 md:space-y-6">
-                                                <div className="flex justify-center"><div className="w-full md:w-1/2"><DropSlot title="Kreuz" value={proz.kreuz} onDrop={v => update('kreuz', v)} onRemove={() => update('kreuz', '')} /></div></div>
-                                                <div className="flex space-x-2 md:space-x-4"><div className="flex-1"><DropSlot title="Fahne (Grün) 1" value={fg[0]} onDrop={v => update('fahneGruenWeiss', [v, fg[1]])} onRemove={() => update('fahneGruenWeiss', ['', fg[1]])} /></div><div className="flex-1"><DropSlot title="Fahne (Grün) 2" value={fg[1]} onDrop={v => update('fahneGruenWeiss', [fg[0], v])} onRemove={() => update('fahneGruenWeiss', [fg[0], ''])} /></div></div>
-                                                <div className="text-center text-sm font-bold text-gray-400 tracking-widest my-4">— Männer —</div>
-                                                <div className="flex space-x-4"><div className="flex-1"><DropSlot title="Fahne (Gelb) 1" value={fge[0]} onDrop={v => update('fahneGelbWeiss1', [v, fge[1]])} onRemove={() => update('fahneGelbWeiss1', ['', fge[1]])} /></div><div className="flex-1"><DropSlot title="Fahne (Gelb) 2" value={fge[1]} onDrop={v => update('fahneGelbWeiss1', [fge[0], v])} onRemove={() => update('fahneGelbWeiss1', [fge[0], ''])} /></div></div>
-                                                <div className="text-center text-sm font-bold text-gray-400 tracking-widest my-4">— Musikverein —</div>
-                                                <div className="flex space-x-4"><div className="flex-1"><DropSlot title="Flambeaux 1" value={fl[0]} onDrop={v => update('flambeaux', [v, fl[1]])} onRemove={() => update('flambeaux', ['', fl[1]])} /></div><div className="flex-1"><DropSlot title="Flambeaux 2" value={fl[1]} onDrop={v => update('flambeaux', [fl[0], v])} onRemove={() => update('flambeaux', [fl[0], ''])} /></div></div>
-                                                <div className="flex space-x-4"><div className="flex-1"><DropSlot title="Gabenbereitung 1" value={gb[0]} onDrop={v => update('gabenbereitung', [v, gb[1]])} onRemove={() => update('gabenbereitung', ['', gb[1]])} /></div><div className="flex-1"><DropSlot title="Gabenbereitung 2" value={gb[1]} onDrop={v => update('gabenbereitung', [gb[0], v])} onRemove={() => update('gabenbereitung', [gb[0], ''])} /></div></div>
-                                                <div className="text-center text-sm font-bold text-gray-400 tracking-widest my-4">— Kommunionkinder —</div>
-                                                <div className="flex space-x-4"><div className="flex-1"><DropSlot title="Kinderfahne 1" value={kf[0]} onDrop={v => update('kinderfahnen', [v, kf[1]])} onRemove={() => update('kinderfahnen', ['', kf[1]])} /></div><div className="flex-1"><DropSlot title="Kinderfahne 2" value={kf[1]} onDrop={v => update('kinderfahnen', [kf[0], v])} onRemove={() => update('kinderfahnen', [kf[0], ''])} /></div></div>
-                                                <div className="flex justify-center space-x-4"><div className="flex-1"><DropSlot title="Weihrauch" value={proz.weihrauch} onDrop={v => update('weihrauch', v)} onRemove={() => update('weihrauch', '')} /></div><div className="flex-1"><DropSlot title="Schiffchen" value={proz.schiffchen} onDrop={v => update('schiffchen', v)} onRemove={() => update('schiffchen', '')} /></div></div>
-                                                <div className="text-center text-sm font-bold text-gray-400 tracking-widest my-4">— Laternen / Himmel —</div>
-                                                <div className="flex space-x-4"><div className="flex-1"><DropSlot title="Laterne 1" value={la[0]} onDrop={v => update('laternen', [v, la[1]])} onRemove={() => update('laternen', ['', la[1]])} /></div><div className="flex-1"><DropSlot title="Laterne 2" value={la[1]} onDrop={v => update('laternen', [la[0], v])} onRemove={() => update('laternen', [la[0], ''])} /></div></div>
-                                                <div className="flex space-x-4"><div className="flex-1"><DropSlot title="Kollekte 1" value={ko[0]} onDrop={v => update('kollekte', [v, ko[1]])} onRemove={() => update('kollekte', ['', ko[1]])} /></div><div className="flex-1"><DropSlot title="Kollekte 2" value={ko[1]} onDrop={v => update('kollekte', [ko[0], v])} onRemove={() => update('kollekte', [ko[0], ''])} /></div></div>
-                                                <div className="text-center text-sm font-bold text-gray-400 tracking-widest my-4">— Frauen —</div>
-                                                <div className="flex space-x-4"><div className="flex-1"><DropSlot title="Fahne (Rot) 1" value={frw[0]} onDrop={v => update('fahneRotWeiss2', [v, frw[1]])} onRemove={() => update('fahneRotWeiss2', ['', frw[1]])} /></div><div className="flex-1"><DropSlot title="Fahne (Rot) 2" value={frw[1]} onDrop={v => update('fahneRotWeiss2', [frw[0], v])} onRemove={() => update('fahneRotWeiss2', [frw[0], ''])} /></div></div>
-                                            </div>
-                                        </div>
-                                    </React.Fragment>
-                                );
-                            })
-                        )}
-                    </div>
-                </div>
-            );
-        }
-
-        function EventsView() {
-            const vm = useViewModel();
-            const [selectedId, setSelectedId] = useState(null);
-            
-            const sorted = [...(vm.events || [])].sort((a, b) => {
-                const da = vm.parseDateStr(a.datum || "");
-                const db = vm.parseDateStr(b.datum || "");
-                return (da ? da.getTime() : 0) - (db ? db.getTime() : 0);
-            });
-
-            const handleNew = () => {
-                const nId = safeUUID();
-                vm.setEvents([{id: nId, titel: "Neues Event", datum: "", beschreibung: ""}, ...(vm.events || [])]);
-                setSelectedId(nId);
-            };
-
-            return (
-                <div className="flex flex-col md:flex-row h-full w-full overflow-hidden">
-                    <MobileTopBar title="Events" />
-                    
-                    <div className={`${selectedId ? 'hidden md:flex' : 'flex'} w-full md:w-[320px] lg:w-[360px] bg-white border-r border-gray-200 flex-col h-full z-10 shrink-0`}>
-                        <div className="p-4 md:p-6">
-                            <div className="flex justify-between items-center mb-4">
-                                <h2 className="text-xl md:text-2xl font-bold text-gray-900">Events</h2>
-                                <button onClick={handleNew} className="bg-blue-600 md:bg-gray-100 text-white md:text-gray-800 font-medium px-4 py-2 rounded-lg border border-transparent md:border-gray-300 text-sm shadow-sm flex items-center">
-                                    <i className="fa-solid fa-plus mr-2"></i>Neu
-                                </button>
-                            </div>
-                            {sorted.length === 0 && (
-                                <p className="text-gray-400 text-sm italic mt-4">Noch keine Events angelegt.</p>
-                            )}
-                        </div>
-                        <div className="flex-1 overflow-y-auto px-3 pb-6 space-y-2">
-                            {sorted.map(e => (
-                                <button key={e.id} onClick={() => setSelectedId(e.id)} className={`w-full text-left px-4 py-3 rounded-xl border transition ${selectedId === e.id ? 'bg-blue-600 text-white border-blue-600 shadow-sm' : 'bg-gray-50 md:bg-transparent border-gray-200 md:border-transparent hover:bg-gray-100 text-gray-800'}`}>
-                                    <div className="font-bold text-base leading-snug break-words">{e.titel || "Neues Event"}</div>
-                                    <div className={`text-xs mt-1 font-medium ${selectedId === e.id ? 'text-blue-100' : 'text-blue-600'}`}>{e.datum || "Kein Datum"}</div>
-                                    {e.beschreibung && (
-                                        <p className={`text-xs mt-1.5 line-clamp-2 break-words leading-relaxed ${selectedId === e.id ? 'text-blue-100/90' : 'text-gray-500'}`}>
-                                            {e.beschreibung}
+                    {vormerkModalOpen && (
+                        <div className="fixed inset-0 z-[110] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+                            <div className="bg-white rounded-3xl p-6 md:p-8 max-w-2xl w-full shadow-2xl max-h-[88vh] flex flex-col">
+                                <div className="flex items-start justify-between gap-3 mb-4">
+                                    <div>
+                                        <h3 className="text-xl font-black text-gray-900">Vormerkungen in Plan einfügen</h3>
+                                        <p className="text-xs text-gray-500 mt-1">
+                                            Wähle aus, welche Festtags- oder Sonder-Vormerkungen in den aktuellen Plan übernommen werden sollen. Bestehende Platzhalter-Hinweise an diesen Terminen werden automatisch ersetzt.
                                         </p>
-                                    )}
-                                </button>
-                            ))}
-                        </div>
-                    </div>
-
-                    <div className={`${!selectedId ? 'hidden md:flex' : 'flex'} flex-1 bg-gray-50/50 p-4 md:p-10 overflow-y-auto flex-col`}>
-                        {!selectedId ? (
-                            <div className="w-full h-full flex flex-col justify-center items-center text-gray-400">
-                                <i className="fa-solid fa-champagne-glasses text-5xl md:text-7xl mb-4 opacity-50"></i>
-                                <p className="text-lg md:text-xl">Wähle ein Event aus</p>
-                            </div>
-                        ) : (
-                            vm.events.filter(e => e.id === selectedId).map(ev => (
-                                <div key={ev.id} className="max-w-4xl w-full bg-white rounded-2xl border border-gray-200 p-6 md:p-8 shadow-sm flex flex-col h-full md:h-auto min-h-[450px]">
-                                    <div className="flex items-center justify-between mb-4 md:hidden">
-                                        <button onClick={() => setSelectedId(null)} className="text-blue-600 font-bold flex items-center text-sm">
-                                            <i className="fa-solid fa-chevron-left mr-1"></i> Zurück zur Liste
-                                        </button>
                                     </div>
-                                    <div className="flex justify-between items-start mb-6">
-                                        <div className="w-full pr-4">
-                                            <textarea 
-                                                rows="2"
-                                                value={ev.titel} 
-                                                onChange={e => vm.setEvents(vm.events.map(x => x.id === ev.id ? {...x, titel: e.target.value} : x))} 
-                                                className="text-2xl md:text-3xl font-black text-gray-900 w-full bg-transparent outline-none mb-2 resize-none leading-tight" 
-                                                placeholder="Titel..." 
-                                            />
-                                            <input 
-                                                type="text" 
-                                                value={ev.datum} 
-                                                onChange={e => vm.setEvents(vm.events.map(x => x.id === ev.id ? {...x, datum: e.target.value} : x))} 
-                                                className="text-lg md:text-xl font-bold text-blue-600 w-full bg-transparent outline-none" 
-                                                placeholder="Datum (z.B. 12.10.2026)..." 
-                                            />
-                                        </div>
-                                        <button 
-                                            onClick={() => vm.showConfirm("Event löschen?", "Möchtest du dieses Event unwiderruflich löschen?", () => { vm.setEvents(vm.events.filter(x => x.id !== ev.id)); setSelectedId(null); })} 
-                                            className="text-red-500 hover:text-red-700 p-2"
-                                        >
-                                            <i className="fa-solid fa-trash text-xl"></i>
-                                        </button>
-                                    </div>
-                                    <textarea 
-                                        value={ev.beschreibung} 
-                                        onChange={e => vm.setEvents(vm.events.map(x => x.id === ev.id ? {...x, beschreibung: e.target.value} : x))} 
-                                        className="w-full flex-1 min-h-[250px] bg-gray-50 border border-gray-200 rounded-xl p-4 text-gray-700 outline-none focus:border-blue-500 mb-6 whitespace-pre-wrap leading-relaxed" 
-                                        placeholder="Beschreibung & Infos zum Event eintragen..."
-                                    ></textarea>
+                                    <button onClick={() => setVormerkModalOpen(false)} className="text-gray-400 hover:text-gray-700 p-1">
+                                        <i className="fa-solid fa-xmark text-xl"></i>
+                                    </button>
                                 </div>
-                            ))
-                        )}
-                    </div>
-                </div>
-            );
-        }
 
-        function VormerkenView() {
-            const vm = useViewModel();
-            const [editVormerk, setEditVormerk] = useState(null);
-            const [savingVormerk, setSavingVormerk] = useState(false);
-            const wochentage = [{id: 2, n: 'Mo'}, {id: 3, n: 'Di'}, {id: 4, n: 'Mi'}, {id: 5, n: 'Do'}, {id: 6, n: 'Fr'}, {id: 7, n: 'Sa'}, {id: 1, n: 'So'}];
-            
-            useEffect(() => {
-                (async () => {
-                    try {
-                        const token = await vm.ensureValidToken('admin');
-                        if (!token) return;
-                        const vormFields = await vm.fetchRawDocFields('vormerkungen', 'admin', token);
-                        if (vormFields.vormerkungenJson?.stringValue) {
-                            vm.setVormerkungen(JSON.parse(vormFields.vormerkungenJson.stringValue));
-                        }
-                    } catch (e) {}
-                })();
-            }, []);
-
-            const saveVormerkungAtomic = async (itemToSave) => {
-                if (savingVormerk) return;
-                setSavingVormerk(true);
-                try {
-                    const token = await vm.ensureValidToken('admin');
-                    if (!token) return;
-                    const fields = await vm.fetchRawDocFields('vormerkungen', 'admin', token);
-                    let cloudList = fields.vormerkungenJson?.stringValue ? JSON.parse(fields.vormerkungenJson.stringValue) : [];
-                    if (!Array.isArray(cloudList)) cloudList = [];
-
-                    const exists = cloudList.some(x => x.id === itemToSave.id);
-                    const nextList = exists
-                        ? cloudList.map(x => x.id === itemToSave.id ? itemToSave : x)
-                        : [...cloudList, itemToSave];
-
-                    const ok = await vm.syncDoc('vormerkungen', {
-                        vormerkungenJson: { stringValue: JSON.stringify(nextList) }
-                    }, token);
-                    if (!ok) throw new Error("Sync fehlgeschlagen");
-
-                    vm.setVormerkungen(nextList);
-                    setEditVormerk(null);
-                    vm.showToast("Vormerkung gespeichert.", "success");
-                } catch (e) {
-                    vm.showToast("Fehler beim Speichern der Vormerkung!", "error");
-                } finally {
-                    setSavingVormerk(false);
-                }
-            };
-
-            const deleteVormerkungAtomic = async (itemId) => {
-                try {
-                    const token = await vm.ensureValidToken('admin');
-                    if (!token) return;
-                    const fields = await vm.fetchRawDocFields('vormerkungen', 'admin', token);
-                    let cloudList = fields.vormerkungenJson?.stringValue ? JSON.parse(fields.vormerkungenJson.stringValue) : [];
-                    if (!Array.isArray(cloudList)) cloudList = [];
-
-                    const nextList = cloudList.filter(x => x.id !== itemId);
-                    const ok = await vm.syncDoc('vormerkungen', {
-                        vormerkungenJson: { stringValue: JSON.stringify(nextList) }
-                    }, token);
-                    if (!ok) throw new Error("Löschen fehlgeschlagen");
-
-                    vm.setVormerkungen(nextList);
-                    vm.showToast("Vormerkung gelöscht.", "success");
-                } catch (e) {
-                    vm.showToast("Fehler beim Löschen der Vormerkung!", "error");
-                }
-            };
-
-            const sorted = [...(vm.vormerkungen || [])].sort((a, b) => {
-                const da = vm.parseDateStr(a.datum || "");
-                const db = vm.parseDateStr(b.datum || "");
-                return (da ? da.getTime() : 0) - (db ? db.getTime() : 0);
-            });
-
-            return (
-                <div className="h-full flex flex-col">
-                    <MobileTopBar title="Vormerken" />
-                    <div className="flex-1 overflow-y-auto p-4 md:p-10 bg-gray-50/50">
-                        <div className="max-w-5xl mx-auto md:mx-0 pb-12">
-                            <div className="hidden md:flex justify-between items-end mb-8">
-                                <div><h1 className="text-3xl font-bold text-gray-900">Vorgemerkte Messdiener</h1></div>
-                                <button className="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg text-sm font-medium shadow-sm transition" onClick={() => setEditVormerk({id: safeUUID(), datum: "", wochentag: "Sonntag", uhrzeit: "", anlass: "", minis: []})}><i className="fa-solid fa-plus mr-2"></i>Vormerkung hinzufügen</button>
-                            </div>
-                            <div className="md:hidden mb-6"><button onClick={() => setEditVormerk({id: safeUUID(), datum: "", wochentag: "Sonntag", uhrzeit: "", anlass: "", minis: []})} className="w-full bg-purple-600 text-white py-3 rounded-xl font-bold shadow-md"><i className="fa-solid fa-plus mr-2"></i>Neu</button></div>
-                            
-                            {sorted.length === 0 ? (
-                                <div className="text-center p-8 bg-white border border-dashed border-gray-300 rounded-xl mb-8"><p className="text-gray-500">Keine speziellen Gottesdienste vorgemerkt.</p></div>
-                            ) : (
-                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6 mb-10">
-                                    {sorted.map(v => (
-                                        <div key={v.id} onClick={() => setEditVormerk(v)} className="bg-white p-5 rounded-2xl border border-purple-200 shadow-sm relative cursor-pointer">
-                                            <button 
-                                                onClick={(e) => { 
-                                                    e.stopPropagation(); 
-                                                    vm.showConfirm("Vormerkung entfernen?", "Möchtest du diese Vormerkung löschen?", () => deleteVormerkungAtomic(v.id)); 
-                                                }} 
-                                                className="absolute top-4 right-4 text-gray-300 hover:text-red-500"
+                                <div className="flex-1 overflow-y-auto space-y-2.5 pr-1 my-2">
+                                    {(vm.vormerkungen || []).map(v => {
+                                        const checked = selectedVormerkIds.includes(v.id);
+                                        const matchIdx = findMatchingDienstIndex(vm.dienste || [], v);
+                                        const isUpdate = matchIdx !== -1;
+                                        return (
+                                            <label
+                                                key={v.id}
+                                                className={`flex items-start gap-3 p-3.5 rounded-2xl border-2 cursor-pointer transition ${checked ? 'border-purple-500 bg-purple-50/40' : 'border-gray-200 bg-white hover:border-gray-300'}`}
                                             >
-                                                <i className="fa-solid fa-trash"></i>
-                                            </button>
-                                            <p className="text-purple-600 font-bold text-xs">{v.wochentag}, {v.datum}</p>
-                                            <p className="text-xl font-black text-gray-900 mt-1">{v.uhrzeit || 'Variabel'}</p>
-                                            <p className="text-gray-500 text-sm font-medium mb-3 truncate">{v.anlass}</p>
-                                            <div className="space-y-1">
-                                                {(v.minis || []).map(m => (
-                                                    <div key={m} className="flex items-center space-x-2">
-                                                        <i className={`fa-solid fa-thumbtack ${v.isFromPfarrbuero?'text-orange-400':'text-purple-400'} text-xs`}></i>
-                                                        <span className={`text-sm font-semibold ${v.isFromPfarrbuero?'text-orange-600':''}`}>{m} {v.isFromPfarrbuero && <span className="opacity-70 text-[10px] ml-1 font-normal">(Pfarrbüro)</span>}</span>
+                                                <input
+                                                    type="checkbox"
+                                                    checked={checked}
+                                                    onChange={e => {
+                                                        if (e.target.checked) setSelectedVormerkIds(prev => [...prev, v.id]);
+                                                        else setSelectedVormerkIds(prev => prev.filter(id => id !== v.id));
+                                                    }}
+                                                    className="w-5 h-5 mt-0.5 accent-purple-600 shrink-0"
+                                                />
+                                                <div className="flex-1 min-w-0">
+                                                    <div className="flex flex-wrap items-center gap-2 mb-1">
+                                                        <span className="font-bold text-sm text-gray-900">
+                                                            {v.wochentag}{v.datum ? `, ${v.datum}` : ""} {v.uhrzeit ? `• ${v.uhrzeit} Uhr` : ""} — {v.anlass}
+                                                        </span>
+                                                        {v.festtagsUmfrageId && (
+                                                            <span className="text-[10px] font-bold bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded-full">Festtagsumfrage</span>
+                                                        )}
+                                                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${isUpdate ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-800'}`}>
+                                                            {isUpdate ? 'Ersetzt bestehenden Eintrag' : 'Wird neu hinzugefügt'}
+                                                        </span>
                                                     </div>
-                                                ))}
-                                            </div>
-                                        </div>
-                                    ))}
+                                                    <div className="text-xs text-gray-600">
+                                                        {(v.minis || []).length > 0 ? (v.minis || []).join(', ') : <span className="italic text-gray-400">Keine Personen eingetragen</span>}
+                                                    </div>
+                                                </div>
+                                            </label>
+                                        );
+                                    })}
                                 </div>
-                            )}
 
-                            <div className="flex justify-between items-end mb-4 md:mb-6 mt-8">
-                                <h2 className="text-xl md:text-2xl font-bold text-gray-900">Wöchentliche Abwesenheiten</h2>
-                                <button onClick={() => vm.setRegelmaessigeAbwesenheiten([...(vm.regelmaessigeAbwesenheiten || []), { id: safeUUID(), name: '', wochentage: [] }])} className="bg-white border border-gray-300 px-3 py-1 md:px-4 md:py-2 rounded-lg text-sm font-medium">
-                                    <i className="fa-solid fa-plus md:mr-2"></i><span className="hidden md:inline">Person</span>
-                                </button>
-                            </div>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
-                                {(vm.regelmaessigeAbwesenheiten || []).map(regel => (
-                                    <div key={regel.id} className="bg-white rounded-xl border border-gray-200 p-4 md:p-6 shadow-sm">
-                                        <div className="flex justify-between items-center mb-4 md:mb-6">
-                                            <AutocompleteField value={regel.name} onChange={val => vm.setRegelmaessigeAbwesenheiten(vm.regelmaessigeAbwesenheiten.map(r => r.id === regel.id ? {...r, name: val} : r))} suggestions={vm.alleMinis} placeholder="Name..." className="font-bold text-lg border-b border-gray-300 focus:border-blue-500 outline-none w-2/3 bg-transparent pb-1" />
-                                            <button
-                                                onClick={() => vm.showConfirm("Eintrag löschen?", `Wöchentliche Abwesenheit für ${regel.name || 'diese Person'} wirklich löschen?`, () => {
-                                                    vm.setRegelmaessigeAbwesenheiten(vm.regelmaessigeAbwesenheiten.filter(r => r.id !== regel.id));
-                                                })}
-                                                className="text-red-400 hover:text-red-600"
-                                            >
-                                                <i className="fa-solid fa-trash"></i>
-                                            </button>
-                                        </div>
-                                        <div className="flex justify-between">
-                                            {wochentage.map(tag => {
-                                                const act = (regel.wochentage || []).includes(tag.id);
-                                                return <button key={tag.id} onClick={() => { const n = act ? regel.wochentage.filter(t=>t!==tag.id) : [...(regel.wochentage || []), tag.id]; vm.setRegelmaessigeAbwesenheiten(vm.regelmaessigeAbwesenheiten.map(r => r.id === regel.id ? {...r, wochentage: n} : r)); }} className={`w-8 h-8 md:w-10 md:h-10 rounded-lg font-bold text-xs md:text-sm transition-all ${act ? 'bg-orange-500 text-white' : 'bg-gray-100 text-gray-500'}`}>{tag.n}</button>;
-                                            })}
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-                    </div>
-                    {editVormerk && (
-                        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
-                            <div className="bg-white p-6 md:p-8 rounded-2xl shadow-2xl max-w-xl w-full">
-                                <h2 className="text-xl md:text-2xl font-bold mb-6 text-gray-900"><i className="fa-solid fa-calendar-check text-purple-500 mr-3"></i>Vormerkung bearbeiten</h2>
-                                <div className="space-y-4 mb-8">
-                                    <div className="grid grid-cols-2 gap-4">
-                                        <div><label className="block text-sm text-gray-500 mb-1">Datum</label><input type="text" value={editVormerk.datum} onChange={e=>setEditVormerk({...editVormerk, datum: e.target.value})} placeholder="DD.MM.YYYY" className="w-full border border-gray-300 rounded-lg px-4 py-2 outline-none focus:border-purple-500"/></div>
-                                        <div><label className="block text-sm text-gray-500 mb-1">Wochentag</label><input type="text" value={editVormerk.wochentag} onChange={e=>setEditVormerk({...editVormerk, wochentag: e.target.value})} placeholder="z.B. Sonntag" className="w-full border border-gray-300 rounded-lg px-4 py-2 outline-none focus:border-purple-500"/></div>
-                                    </div>
-                                    <div className="grid grid-cols-2 gap-4">
-                                        <div><label className="block text-sm text-gray-500 mb-1">Uhrzeit</label><input type="text" value={editVormerk.uhrzeit} onChange={e=>setEditVormerk({...editVormerk, uhrzeit: e.target.value})} placeholder="Optional" className="w-full border border-gray-300 rounded-lg px-4 py-2 outline-none focus:border-purple-500"/></div>
-                                        <div><label className="block text-sm text-gray-500 mb-1">Anlass</label><input type="text" value={editVormerk.anlass} onChange={e=>setEditVormerk({...editVormerk, anlass: e.target.value})} placeholder="z.B. Firmung" className="w-full border border-gray-300 rounded-lg px-4 py-2 outline-none focus:border-purple-500"/></div>
-                                    </div>
-                                    <hr className="my-4 border-gray-200" />
-                                    <h3 className="font-bold text-gray-800">Eingeteilte Personen</h3>
-                                    {(editVormerk.minis || []).map((m, i) => (
-                                        <div key={i} className="flex space-x-2">
-                                            <AutocompleteField value={m} onChange={(val) => { let nm = [...editVormerk.minis]; nm[i] = val; setEditVormerk({...editVormerk, minis: nm}); }} suggestions={vm.alleMinis} placeholder="Name..." className="flex-1 border border-gray-300 rounded-lg px-4 py-2 outline-none focus:border-purple-500" />
-                                            <button onClick={() => { let nm = [...editVormerk.minis]; nm.splice(i, 1); setEditVormerk({...editVormerk, minis: nm}); }} className="text-red-500 hover:text-red-700 px-3"><i className="fa-solid fa-trash"></i></button>
-                                        </div>
-                                    ))}
-                                    {(editVormerk.minis || []).length < 8 && <button onClick={() => setEditVormerk({...editVormerk, minis: [...(editVormerk.minis || []), ""]})} className="text-purple-600 font-bold text-sm"><i className="fa-solid fa-plus mr-1"></i>Person hinzufügen</button>}
-                                </div>
-                                <div className="flex justify-end space-x-4">
-                                    <button onClick={() => setEditVormerk(null)} disabled={savingVormerk} className="px-5 py-2 text-gray-600 hover:bg-gray-100 rounded-lg font-medium transition">Abbrechen</button>
+                                <div className="flex justify-end gap-3 pt-4 border-t border-gray-100 mt-3">
                                     <button
-                                        disabled={savingVormerk}
-                                        onClick={() => {
-                                            let f = {...editVormerk};
-                                            f.minis = (f.minis || []).filter(m => m.trim() !== "");
-                                            saveVormerkungAtomic(f);
-                                        }}
-                                        className="px-5 py-2 bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white rounded-lg font-bold shadow-md transition"
+                                        type="button"
+                                        onClick={() => setVormerkModalOpen(false)}
+                                        className="px-5 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl text-sm transition"
                                     >
-                                        {savingVormerk ? "Speichere..." : "Speichern"}
+                                        Abbrechen
+                                    </button>
+                                    <button
+                                        type="button"
+                                        disabled={selectedVormerkIds.length === 0}
+                                        onClick={handleApplySelectedVormerkungen}
+                                        className="px-6 py-2.5 bg-purple-600 hover:bg-purple-700 disabled:opacity-40 text-white font-bold rounded-xl text-sm transition shadow-md"
+                                    >
+                                        In Plan übernehmen ({selectedVormerkIds.length})
                                     </button>
                                 </div>
                             </div>
