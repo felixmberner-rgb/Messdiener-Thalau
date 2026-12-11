@@ -121,7 +121,7 @@ Diese Anwendung wird als statische Webanwendung über GitHub Pages bereitgestell
 Für die geschützte Speicherung der Planungsdaten (Cloud Firestore) und die Anmeldung von Leitung und Pfarrbüro (Firebase Authentication) nutzen wir Dienste von Google Firebase (Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Irland; Mutterunternehmen: Google LLC, 1600 Amphitheatre Parkway, Mountain View, CA 94043, USA).
 - Zugriffsschutz & Datensparsamkeit: Beim Aufruf der Seite werden keinerlei personenbezogene Daten geladen. Alle Bestandsdaten sind durch serverseitige Zugriffsregeln (Firestore Security Rules) vor unbefugtem Zugriff geschützt.
 - Einwurf-Prinzip (Briefkästen): Neue Abwesenheitsmeldungen, Festtags-Rückmeldungen und Einwilligungsnachweise werden von Nutzern lediglich in gesicherte Eingangs-Bereiche übermittelt, ohne dass andere Nutzer diese einsehen oder auslesen können.
-- Blinde Namensprüfung: Zur Vermeidung von Tippfehlern wird der eingegebene Name lokal im Browser in einen kryptografischen Prüf-Hash (SHA-256) umgewandelt und gegen eine geschützte Prüfliste abgeglichen, ohne die Mitgliederliste öffentlich abzurufen.
+- Blinde Namens- & Einwilligungsprüfung: Zur Vermeidung von Tippfehlern sowie zur geräteübergreifenden Prüfung, ob bereits eine Einwilligung vorliegt, wird der eingegebene Name lokal im Browser in einen kryptografischen Prüf-Hash (SHA-256) umgewandelt und ohne Klarnamen gegen geschützte Prüflisten abgeglichen.
 - Rechtsgrundlage & Drittlandtransfer: Die Nutzung erfolgt auf Basis von Art. 6 Abs. 1 lit. a und lit. f DSGVO sowie einer Vereinbarung zur Auftragsverarbeitung (Art. 28 DSGVO). Soweit Daten an Google LLC in die USA übertragen werden, ist Google nach dem EU-U.S. Data Privacy Framework (DPF) zertifiziert.
 
 6. Optionale KI-gestützte Planungsfunktionen (Google Gemini API)
@@ -140,7 +140,7 @@ Hierbei wird technisch bedingt Ihre IP-Adresse an die jeweiligen Server (teilwei
 8. Lokaler Browser-Speicher (LocalStorage & SessionStorage)
 Diese Anwendung setzt keine Tracking-, Analyse- oder Werbe-Cookies ein. Es werden ausschließlich technisch notwendige Informationen im lokalen Speicher Ihres Browsers abgelegt (§ 25 Abs. 2 Nr. 2 TDDDG):
 - Im SessionStorage werden temporäre Sitzungsdaten (Anmelde-Tokens für Leitung/Pfarrbüro) gespeichert, die beim Abmelden oder Schließen des Browser-Tabs gelöscht werden.
-- Im LocalStorage werden lediglich allgemeine Anwendungseinstellungen (z. B. Gruppengrößen, Projektkennung) sowie auf Ihrem Gerät der Vermerk hinterlegt, dass die Einwilligung bereits erteilt wurde, damit das Einwilligungsfenster nicht bei jedem Eintrag erneut erscheint. Personenbezogene Planungs- oder Urlaubsdaten Dritter werden nicht dauerhaft im Browser gespeichert.
+- Im LocalStorage werden lediglich allgemeine Anwendungseinstellungen (z. B. Gruppengrößen, Projektkennung) hinterlegt. Personenbezogene Planungs-, Einwilligungs- oder Urlaubsdaten werden nicht dauerhaft im Browser gespeichert.
 
 9. Empfänger der Daten
 Innerhalb der Organisation erhalten nur diejenigen Personen Zugriff auf Ihre Daten, die diese zur Erstellung und Abstimmung der Messdienerpläne benötigen (die ehrenamtliche Messdienerleitung sowie das Pfarrbüro im Rahmen der Vormerkung besonderer Gottesdienste). Eine Weitergabe an sonstige Dritte oder eine kommerzielle Nutzung findet nicht statt.
@@ -296,8 +296,9 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
 
         const SCHNELL_AUFGABEN = [
             "Kreuz", "Flambeau", "Weihrauchfass", "Schiffchen", "Gabenbereitung",
-            "Kollekte", "Klapper", "Osterbildchen", "Osterkerze tragen", "Wachsstecker",
-            "Kerzen anzünden", "Klingeln", "Fahne (Grün)", "Fahne (Gelb)", "Fahne (Rot)",
+            "Kollekte", "Kollekte & Flambeau", "Flambeau + Kollekte", "Klapper",
+            "Osterbildchen", "Osterkerze tragen", "Wachsstecker", "Kerzen anzünden",
+            "Klingeln", "Fahne (Grün)", "Fahne (Gelb)", "Fahne (Rot)",
             "Kinderfahne", "Laternen", "Normaler Dienst"
         ];
 
@@ -330,11 +331,11 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                     aktiv: true,
                     erstelltAm: new Date().toISOString(),
                     gottesdienste: [
-                        { id: safeUUID(), anlass: "Christmette", datum: `24.12.${jahr}`, wochentag: "Donnerstag", uhrzeit: "17.00", bedarf: 8, hinweis: "Großer Einzug, kleiner Auszug", aufgaben: ["Kreuz (Großer Einzug)", "Flambeau", "Weihrauchfass", "Schiffchen", "Gabenbereitung", "Kollekte", "Normaler Dienst"] },
-                        { id: safeUUID(), anlass: "1. Weihnachtsfeiertag", datum: `25.12.${jahr}`, wochentag: "Freitag", uhrzeit: "09.00", bedarf: 8, hinweis: "Großer Einzug & großer Auszug", aufgaben: ["Kreuz (Großer Einzug & Auszug)", "Flambeau", "Weihrauchfass", "Schiffchen", "Gabenbereitung", "Kollekte", "Normaler Dienst"] },
-                        { id: safeUUID(), anlass: "2. Weihnachtsfeiertag", datum: `26.12.${jahr}`, wochentag: "Samstag", uhrzeit: "10.30", bedarf: 8, hinweis: "Großer Einzug & großer Auszug", aufgaben: ["Kreuz (Großer Einzug & Auszug)", "Flambeau", "Weihrauchfass", "Schiffchen", "Gabenbereitung", "Kollekte", "Normaler Dienst"] },
-                        { id: safeUUID(), anlass: "Silvester", datum: `31.12.${jahr}`, wochentag: "Donnerstag", uhrzeit: "17.00", bedarf: 6, hinweis: "Mit Aussetzung & Kerzen für Verstorbene", aufgaben: ["Kerzen anzünden (Verstorbene)", "Weihrauchfass", "Schiffchen", "Klingeln (Aussetzung)", "Gabenbereitung", "Normaler Dienst"] },
-                        { id: safeUUID(), anlass: "Neujahr", datum: `01.01.${jahr + 1}`, wochentag: "Freitag", uhrzeit: "10.30", bedarf: 6, hinweis: "Großer Einzug, kleiner Auszug", aufgaben: ["Kreuz (Großer Einzug)", "Flambeau", "Weihrauchfass", "Schiffchen", "Gabenbereitung", "Normaler Dienst"] }
+                        { id: safeUUID(), anlass: "Christmette", datum: `24.12.${jahr}`, wochentag: "Donnerstag", uhrzeit: "17.00", bedarf: 7, hinweis: "", aufgaben: ["Kreuz (Großer Einzug)", "Weihrauchfass", "Schiffchen", "Gabenbereitung", "Kollekte & Flambeau"] },
+                        { id: safeUUID(), anlass: "1. Weihnachtsfeiertag", datum: `25.12.${jahr}`, wochentag: "Freitag", uhrzeit: "09.00", bedarf: 7, hinweis: "", aufgaben: ["Kreuz (Großer Einzug & Auszug)", "Weihrauchfass", "Schiffchen", "Gabenbereitung", "Kollekte & Flambeau"] },
+                        { id: safeUUID(), anlass: "2. Weihnachtsfeiertag", datum: `26.12.${jahr}`, wochentag: "Samstag", uhrzeit: "10.30", bedarf: 7, hinweis: "", aufgaben: ["Kreuz (Großer Einzug & Auszug)", "Weihrauchfass", "Schiffchen", "Gabenbereitung", "Kollekte & Flambeau"] },
+                        { id: safeUUID(), anlass: "Silvester", datum: `31.12.${jahr}`, wochentag: "Donnerstag", uhrzeit: "17.00", bedarf: 4, hinweis: "Normaler Gottesdienst mit anschließender Aussetzung und dem Anzünden von Kerzen für die Verstorbenen", aufgaben: ["Weihrauchfass", "Schiffchen", "Gabenbereitung", "Kerzen anzünden", "Kollekte"] },
+                        { id: safeUUID(), anlass: "Neujahr", datum: `01.01.${jahr + 1}`, wochentag: "Freitag", uhrzeit: "10.30", bedarf: 7, hinweis: "", aufgaben: ["Kreuz (Großer Einzug)", "Weihrauchfass", "Schiffchen", "Gabenbereitung", "Flambeau + Kollekte"] }
                     ],
                     plan: {}
                 };
@@ -437,6 +438,14 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
             return `${yyyy}-${p[1].padStart(2, '0')}-${p[0].padStart(2, '0')}`;
         };
 
+        const getTodayLocalIso = () => {
+            const now = new Date();
+            const yyyy = now.getFullYear();
+            const mm = String(now.getMonth() + 1).padStart(2, '0');
+            const dd = String(now.getDate()).padStart(2, '0');
+            return `${yyyy}-${mm}-${dd}`;
+        };
+
         const buildSafeAppUrl = (extraParams = {}) => {
             const rawHref = (window.location.href || "").split('#')[0].split('?')[0];
             const search = new URLSearchParams();
@@ -450,7 +459,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
         };
 
         // =========================================================================
-        // 1D. STORAGE-HELFER (NUR NICHT-PERSONENBEZOGENE EINSTELLUNGEN + CONSENT-CACHE)
+        // 1D. STORAGE-HELFER (NUR NICHT-PERSONENBEZOGENE EINSTELLUNGEN)
         // =========================================================================
         function useAppStorage(key, initialValue) {
             const [state, setState] = useState(() => { 
@@ -494,35 +503,13 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
             'gruppenDaten', 'neueMessdienerData', 'statistikDaten', 'diensteData',
             'vormerkungenData', 'regelmaessigeAbwesenheitenData', 'abwesenheitenData',
             'notizenData', 'eventsData', 'prozessionenData', 'geminiApiKey', 'appStateRaw',
-            'impressumCustomText', 'datenschutzCustomText', 'impressumUrl', 'datenschutzUrl', 'planGeneriertBis'
+            'impressumCustomText', 'datenschutzCustomText', 'impressumUrl', 'datenschutzUrl',
+            'planGeneriertBis', 'mp_consent_records_v1'
         ];
 
         const scrubLegacyLocalStorage = () => {
             try {
                 LEGACY_SENSITIVE_STORAGE_KEYS.forEach(k => window.localStorage.removeItem(k));
-            } catch (e) {}
-        };
-
-        const CONSENT_STORAGE_KEY = 'mp_consent_records_v1';
-
-        const getLocalConsentRecord = (rawName) => {
-            const key = normalizeMiniName(rawName);
-            if (!key) return null;
-            try {
-                const map = JSON.parse(window.localStorage.getItem(CONSENT_STORAGE_KEY) || '{}');
-                return map[key] || null;
-            } catch (e) {
-                return null;
-            }
-        };
-
-        const setLocalConsentRecord = (rawName, record) => {
-            const key = normalizeMiniName(rawName);
-            if (!key) return;
-            try {
-                const map = JSON.parse(window.localStorage.getItem(CONSENT_STORAGE_KEY) || '{}');
-                map[key] = record;
-                window.localStorage.setItem(CONSENT_STORAGE_KEY, JSON.stringify(map));
             } catch (e) {}
         };
 
@@ -796,12 +783,12 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
 
         function FirstUseConsentModal({ isOpen, personName, onAccept, onCancel, isSaving }) {
             const vm = useViewModel();
-            const [consentRole, setConsentRole] = useState('parent');
+            const [consentRole, setConsentRole] = useState('');
             const [agreed, setAgreed] = useState(false);
 
             useEffect(() => {
                 if (isOpen) {
-                    setConsentRole('parent');
+                    setConsentRole('');
                     setAgreed(false);
                 }
             }, [isOpen, personName]);
@@ -846,7 +833,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                         </div>
 
                         <div className="mb-4">
-                            <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Wer erteilt die Einwilligung?</label>
+                            <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Wer erteilt die Einwilligung? <span className="text-red-500">*</span></label>
                             <p className="text-[11px] text-gray-400 mb-2.5">Unter 16 Jahren bitte ausschließlich durch Eltern / Erziehungsberechtigte bestätigen.</p>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                                 <button
@@ -891,7 +878,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                             </button>
                             <button
                                 type="button"
-                                disabled={!agreed || isSaving}
+                                disabled={!agreed || !consentRole || isSaving}
                                 onClick={() => onAccept(consentRole)}
                                 className="w-full sm:flex-1 py-3 px-4 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white font-bold rounded-xl text-sm transition shadow-md flex items-center justify-center whitespace-nowrap"
                             >
@@ -948,6 +935,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
             const [wartungsNachricht, setWartungsNachricht] = useState('');
 
             const [pendingPortalResume, setPendingPortalResume] = useState(null);
+            const [hasUnsavedFesttage, setHasUnsavedFesttage] = useState(false);
             
             const [gruppen, setGruppen] = useState([]);
             const [neueMessdiener, setNeueMessdiener] = useState([]);
@@ -969,6 +957,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
 
             const isSyncingFromCloudRef = useRef(true);
             const publicConfigDocExistsRef = useRef(false);
+            const toastTimerRef = useRef(null);
             const loadedDocsRef = useRef({
                 public_config: false,
                 config: false,
@@ -990,8 +979,11 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
             };
 
             const showToast = (message, type = 'info') => {
+                if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
                 setToast({ isOpen: true, message, type });
-                setTimeout(() => setToast(prev => ({ ...prev, isOpen: false })), 4000);
+                toastTimerRef.current = setTimeout(() => {
+                    setToast(prev => ({ ...prev, isOpen: false }));
+                }, 4000);
             };
 
             const clearVolatileData = () => {
@@ -1014,6 +1006,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                 setPdfFile(null);
                 setAppState('upload');
                 setCloudLoaded(false);
+                setHasUnsavedFesttage(false);
                 publicConfigDocExistsRef.current = false;
                 loadedDocsRef.current = {
                     public_config: false,
@@ -1044,14 +1037,11 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
 
             useEffect(() => {
                 scrubLegacyLocalStorage();
-                const urlParams = new URLSearchParams(window.location.search);
-                const projectIdFromUrl = urlParams.get('id');
-                if (projectIdFromUrl && projectIdFromUrl.trim().length > 3) {
-                    setFirebaseProjectId(projectIdFromUrl.trim());
-                } else if (!firebaseProjectId || firebaseProjectId.trim() === '') {
+                if (!firebaseProjectId || firebaseProjectId.trim() === '') {
                     setFirebaseProjectId(DEFAULT_FIREBASE_PROJECT_ID);
                 }
 
+                const urlParams = new URLSearchParams(window.location.search);
                 const codeFromUrl = urlParams.get('c');
                 if (codeFromUrl && codeFromUrl.trim().length > 0) {
                     setGemeindeCodeSession(codeFromUrl.trim());
@@ -1325,6 +1315,108 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                 return { status: 'not_found', hash: firstHash };
             };
 
+            // Cloud-basierte Prüfung und Speicherung des Einwilligungsstatus (geräteübergreifend per Hash)
+            const checkConsentStatus = async (nameHash) => {
+                if (!nameHash) return null;
+                try {
+                    const res = await fetch(getCollectionUrl('consent_status', nameHash), { cache: 'no-store' });
+                    if (res.status === 404 || !res.ok) return null;
+                    const data = await res.json();
+                    const f = data.fields || {};
+                    const version = f.consentVersion?.stringValue || "";
+                    const consentAt = f.consentAt?.stringValue || "";
+                    const consentRole = f.consentRole?.stringValue || "parent";
+
+                    if (consentAt && version === CONSENT_VERSION) {
+                        return {
+                            consentVersion: version,
+                            consentAt,
+                            consentRole,
+                            consentScope: 'permanent_all'
+                        };
+                    }
+                    return null;
+                } catch (e) {
+                    return null;
+                }
+            };
+
+            const saveConsentStatus = async (nameHash, record) => {
+                if (!nameHash) return { ok: false };
+                try {
+                    const res = await fetch(getCollectionUrl('consent_status', nameHash), {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            fields: {
+                                consentVersion: { stringValue: record.consentVersion || CONSENT_VERSION },
+                                consentRole: { stringValue: record.consentRole || "parent" },
+                                consentAt: { stringValue: record.consentAt || new Date().toISOString() }
+                            }
+                        })
+                    });
+                    return { ok: res.ok, status: res.status };
+                } catch (e) {
+                    return { ok: false, status: 0 };
+                }
+            };
+
+            const syncConsentStatusHashes = async (registerList, inboxList, codeStr, explicitToken = null) => {
+                try {
+                    const desiredMap = new Map();
+                    for (const item of (registerList || [])) {
+                        if (!item?.name || !item?.consentAt) continue;
+                        const h = await computeMiniHash(item.name, codeStr);
+                        desiredMap.set(h, {
+                            consentVersion: item.consentVersion || CONSENT_VERSION,
+                            consentRole: item.consentRole || "parent",
+                            consentAt: item.consentAt
+                        });
+                    }
+                    for (const item of (inboxList || [])) {
+                        if (!item?.nameRaw || !item?.consentAt) continue;
+                        const h = await computeMiniHash(item.nameRaw, codeStr);
+                        if (!desiredMap.has(h)) {
+                            desiredMap.set(h, {
+                                consentVersion: item.consentVersion || CONSENT_VERSION,
+                                consentRole: item.consentRole || "parent",
+                                consentAt: item.consentAt
+                            });
+                        }
+                    }
+
+                    const existingDocs = await listCollectionDocs('consent_status', explicitToken);
+                    const existingIds = new Set(existingDocs.map(d => d._docId));
+
+                    const tasks = [];
+                    for (const [h, rec] of desiredMap.entries()) {
+                        if (!existingIds.has(h)) {
+                            tasks.push(
+                                authorizedFetch(getCollectionUrl('consent_status', h), {
+                                    method: 'PATCH',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({
+                                        fields: {
+                                            consentVersion: { stringValue: rec.consentVersion },
+                                            consentRole: { stringValue: rec.consentRole },
+                                            consentAt: { stringValue: rec.consentAt }
+                                        }
+                                    })
+                                }, 'admin', explicitToken)
+                            );
+                        }
+                    }
+                    for (const oldId of existingIds) {
+                        if (!desiredMap.has(oldId)) {
+                            tasks.push(deleteCollectionDoc('consent_status', oldId, explicitToken));
+                        }
+                    }
+                    if (tasks.length > 0) await Promise.all(tasks);
+                } catch (e) {
+                    console.error("Fehler beim Sync der Einwilligungs-Hashes:", e);
+                }
+            };
+
             const syncValidMinisHashes = async (gruppenListe, codeStr, explicitToken = null) => {
                 if (!Array.isArray(gruppenListe) || gruppenListe.length === 0) return { ok: false, count: 0 };
                 try {
@@ -1477,6 +1569,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                         eintraege,
                         consentRole: d.fields.consentRole?.stringValue || "",
                         consentScope: d.fields.consentScope?.stringValue || "",
+                        consentVersion: d.fields.consentVersion?.stringValue || "",
                         consentAt: d.fields.consentAt?.stringValue || "",
                         createdAt: d.fields.createdAt?.stringValue || ""
                     };
@@ -1495,6 +1588,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                         kommentar: d.fields.kommentar?.stringValue || "",
                         consentRole: d.fields.consentRole?.stringValue || "",
                         consentScope: d.fields.consentScope?.stringValue || "",
+                        consentVersion: d.fields.consentVersion?.stringValue || "",
                         consentAt: d.fields.consentAt?.stringValue || "",
                         createdAt: d.fields.createdAt?.stringValue || ""
                     };
@@ -1523,6 +1617,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                 let anyCriticalFailure = false;
                 let loadedGruppen = null;
                 let loadedCode = '';
+                let loadedEinwilligungen = [];
                 let legacyConfigFields = null;
 
                 const fetchDoc = async (docName, setter, parser, isCritical = true, docKey = null) => { 
@@ -1545,6 +1640,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                 };
 
                 try {
+                    const inboxResPromise = refreshInboxes(explicitToken);
                     await Promise.all([
                         fetchDoc('config', f => {
                             legacyConfigFields = f;
@@ -1576,7 +1672,10 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                             if (f.dataJson?.stringValue) setAbwesenheiten(JSON.parse(f.dataJson.stringValue));
                         }, f => f, true),
                         fetchDoc('einwilligungen', f => {
-                            if (f.einwilligungenJson?.stringValue) setEinwilligungenRegister(JSON.parse(f.einwilligungenJson.stringValue));
+                            if (f.einwilligungenJson?.stringValue) {
+                                loadedEinwilligungen = JSON.parse(f.einwilligungenJson.stringValue);
+                                setEinwilligungenRegister(loadedEinwilligungen);
+                            }
                         }, f => f, false, 'einwilligungen'),
                         fetchDoc('events', f => {
                             if (f.eventsJson?.stringValue) setEvents(JSON.parse(f.eventsJson.stringValue));
@@ -1610,8 +1709,9 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                                 }
                             }
                         }, f => f, false),
-                        refreshInboxes(explicitToken)
+                        inboxResPromise
                     ]);
+                    const inboxData = await inboxResPromise;
 
                     if (!publicConfigDocExistsRef.current && loadedDocsRef.current.public_config) {
                         const migratedPlanBis = legacyConfigFields?.planGeneriertBis?.stringValue ?? planGeneriertBis;
@@ -1630,6 +1730,9 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                         setCloudLoaded(true);
                         if (loadedGruppen && loadedGruppen.length > 0 && loadedDocsRef.current.config) {
                             await syncValidMinisHashes(loadedGruppen, loadedCode, explicitToken);
+                        }
+                        if (loadedDocsRef.current.einwilligungen && loadedDocsRef.current.config) {
+                            await syncConsentStatusHashes(loadedEinwilligungen, inboxData?.einw || [], loadedCode, explicitToken);
                         }
                         try {
                             const [umfragen, antworten] = await Promise.all([
@@ -1763,7 +1866,9 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                 }, 1000); 
                 return () => clearTimeout(t); 
             }, [notizen, canAutoSyncAdmin]);
-            
+
+            // Nur planGeneriertBis wird automatisch mit public_config & config synchronisiert;
+            // wartungsmodus, wartungsNachricht und gemeindeCode werden gezielt per Button gespeichert!
             useEffect(() => { 
                 if (!canAutoSyncAdmin || isSyncingFromCloudRef.current || justEnteredAdmin) return;
                 const t = setTimeout(async () => {
@@ -1771,25 +1876,37 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                     if (!token) return;
                     const tasks = [];
                     if (loadedDocsRef.current.public_config) {
-                        tasks.push(syncDoc('public_config', { 
-                            planGeneriertBis: { stringValue: planGeneriertBis },
-                            wartungsmodus: { booleanValue: Boolean(wartungsmodus) },
-                            wartungsNachricht: { stringValue: wartungsNachricht }
-                        }, token).then(ok => { if (ok) publicConfigDocExistsRef.current = true; }));
+                        tasks.push(patchDocFields('public_config', { 
+                            planGeneriertBis: { stringValue: planGeneriertBis }
+                        }, ['planGeneriertBis'], token).then(ok => { if (ok) publicConfigDocExistsRef.current = true; }));
                     }
                     if (loadedDocsRef.current.config) {
                         tasks.push(patchDocFields('config', {
-                            planGeneriertBis: { stringValue: planGeneriertBis },
-                            gemeindeCode: { stringValue: gemeindeCode }
-                        }, ['planGeneriertBis', 'gemeindeCode'], token));
-                        if (loadedDocsRef.current.gruppen && gruppen.length > 0) {
-                            tasks.push(syncValidMinisHashes(gruppen, gemeindeCode, token));
-                        }
+                            planGeneriertBis: { stringValue: planGeneriertBis }
+                        }, ['planGeneriertBis'], token));
                     }
                     if (tasks.length > 0) await Promise.all(tasks);
                 }, 1000); 
                 return () => clearTimeout(t); 
-            }, [planGeneriertBis, wartungsmodus, wartungsNachricht, gemeindeCode, canAutoSyncAdmin]);
+            }, [planGeneriertBis, canAutoSyncAdmin]);
+
+            const saveGemeindeCodeNow = async (newCodeStr) => {
+                const cleanCode = (newCodeStr || "").trim();
+                const token = await ensureValidToken('admin');
+                if (!token) return false;
+                const ok = await patchDocFields('config', {
+                    gemeindeCode: { stringValue: cleanCode }
+                }, ['gemeindeCode'], token);
+                if (!ok) return false;
+                setGemeindeCode(cleanCode);
+                if (loadedDocsRef.current.gruppen && gruppen.length > 0) {
+                    await syncValidMinisHashes(gruppen, cleanCode, token);
+                }
+                if (loadedDocsRef.current.einwilligungen) {
+                    await syncConsentStatusHashes(einwilligungenRegister, einwilligungenEingang, cleanCode, token);
+                }
+                return true;
+            };
 
             const alleMinis = gruppen.flatMap(g => g.mitglieder || []).sort();
 
@@ -1797,7 +1914,12 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                 if (!str) return null; 
                 const parts = str.match(/\d+/g); 
                 if (!parts || parts.length < 2) return null; 
-                return new Date(parts.length >= 3 ? parseInt(parts[2]) : new Date().getFullYear(), parseInt(parts[1]) - 1, parseInt(parts[0])); 
+                let year = new Date().getFullYear();
+                if (parts.length >= 3) {
+                    const rawY = parseInt(parts[2], 10);
+                    year = rawY < 100 ? 2000 + rawY : rawY;
+                }
+                return new Date(year, parseInt(parts[1], 10) - 1, parseInt(parts[0], 10)); 
             };
             const normalizeTime = (time) => { 
                 if(!time) return ""; 
@@ -1808,15 +1930,33 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                 return time; 
             };
 
+            const navigateAdminTab = (nextTab) => {
+                if (nextTab === activeTab) return;
+                if (activeTab === 'festtage' && hasUnsavedFesttage) {
+                    showConfirm(
+                        "Ungespeicherte Änderungen",
+                        "Du hast ungespeicherte Änderungen an dieser Festtagsumfrage. Wirklich wechseln und Änderungen verwerfen?",
+                        () => {
+                            setHasUnsavedFesttage(false);
+                            setActiveTab(nextTab);
+                        },
+                        "Verwerfen"
+                    );
+                    return;
+                }
+                setActiveTab(nextTab);
+            };
+
             const navigateToLegal = (targetRoute) => {
                 setPreviousRoute(route);
                 setRoute(targetRoute);
             };
 
             const value = {
-                route, setRoute, previousRoute, navigateToLegal, activeUmfrageId, setActiveUmfrageId, activeTab, setActiveTab, isAppLoading, cloudLoaded, laedt, setLaedt, ladeStatusText, setLadeStatusText, fehlerMeldung, setFehlerMeldung, appState, setAppState,
+                route, setRoute, previousRoute, navigateToLegal, activeUmfrageId, setActiveUmfrageId, activeTab, setActiveTab, navigateAdminTab,
+                hasUnsavedFesttage, setHasUnsavedFesttage, isAppLoading, cloudLoaded, laedt, setLaedt, ladeStatusText, setLadeStatusText, fehlerMeldung, setFehlerMeldung, appState, setAppState,
                 apiKey, setApiKey, firebaseProjectId, setFirebaseProjectId, firebaseApiKey, setFirebaseApiKey, effectiveApiKey,
-                gemeindeCode, setGemeindeCode, gemeindeCodeSession, setGemeindeCodeSession,
+                gemeindeCode, setGemeindeCode, saveGemeindeCodeNow, gemeindeCodeSession, setGemeindeCodeSession,
                 adminSession, setAdminSession, pfarrbueroSession, setPfarrbueroSession,
                 isAdminAuthenticated, isPfarrbueroAuthenticated, ensureValidToken, logoutAdmin, logoutPfarrbuero,
                 geminiModel, setGeminiModel, planGeneriertBis, setPlanGeneriertBis,
@@ -1831,7 +1971,8 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                 validMinisCount, loadedDocsRef,
                 pdfFile, setPdfFile, alleMinis, syncDoc, fetchPublicConfig, fetchAdminData, fetchPfarrbueroData,
                 fetchRawDocFields, patchDocField, deleteDocField, createCollectionDoc, listCollectionDocs, deleteCollectionDoc,
-                checkMiniNameVerification, syncValidMinisHashes, syncFesttagsPublicDoc, deleteFesttagsPublicDoc, fetchPublicFesttagsUmfrage,
+                checkMiniNameVerification, checkConsentStatus, saveConsentStatus, syncConsentStatusHashes,
+                syncValidMinisHashes, syncFesttagsPublicDoc, deleteFesttagsPublicDoc, fetchPublicFesttagsUmfrage,
                 fetchFesttagsUmfragen, fetchFesttagsAntworten, refreshInboxes, syncStatistikToFirebase,
                 parseDateStr, normalizeTime, showConfirm, showToast, keyModalOpen, setKeyModalOpen
             };
@@ -2253,7 +2394,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
         }
 
         // =========================================================================
-        // 5. FESTTAGSUMFRAGE-PORTAL (WRITE-ONLY BRIEFKASTEN + ERST-EINWILLIGUNGS-POPUP)
+        // 5. FESTTAGSUMFRAGE-PORTAL (WRITE-ONLY BRIEFKASTEN + CLOUD-EINWILLIGUNG)
         // =========================================================================
         function FesttagsUmfragePortal() {
             const vm = useViewModel();
@@ -2266,9 +2407,9 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
             const [nameErrorState, setNameErrorState] = useState(null);
             const [checkingName, setCheckingName] = useState(false);
             const [eintraege, setEintraege] = useState({});
-            const [kommentar, setKommentar] = useState("");
             const [consentModalOpen, setConsentModalOpen] = useState(() => Boolean(vm.pendingPortalResume?.portal === 'festtage' && vm.pendingPortalResume?.nameVerifiziert));
             const [consentInfo, setConsentInfo] = useState(null);
+            const [savingConsent, setSavingConsent] = useState(false);
             const [isSaving, setIsSaving] = useState(false);
 
             useEffect(() => {
@@ -2307,17 +2448,18 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                 }
             };
 
-            const proceedAfterNameVerified = (cleanName, hash) => {
+            const proceedAfterNameVerified = async (cleanName, hash) => {
                 setNameVerifiziert(true);
                 setNameHash(hash);
                 setNameErrorState(null);
 
-                const existingConsent = getLocalConsentRecord(cleanName);
+                const existingConsent = await vm.checkConsentStatus(hash);
                 if (existingConsent && existingConsent.consentAt) {
                     setConsentInfo(existingConsent);
                     setStep(1);
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                 } else {
+                    setConsentInfo(null);
                     vm.setPendingPortalResume({
                         portal: 'festtage',
                         name: cleanName,
@@ -2339,7 +2481,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                 try {
                     const checkRes = await vm.checkMiniNameVerification(cleanName);
                     if (checkRes.status === 'valid') {
-                        proceedAfterNameVerified(cleanName, checkRes.hash);
+                        await proceedAfterNameVerified(cleanName, checkRes.hash);
                     } else if (checkRes.status === 'error') {
                         setNameErrorState('error');
                     } else {
@@ -2351,32 +2493,45 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
             };
 
             const handleFirstConsentAccepted = async (selectedRole) => {
-                if (!nameVerifiziert || !nameHash) return;
-                const nowIso = new Date().toISOString();
-                const cleanName = name.trim();
-                const record = {
-                    consentRole: selectedRole,
-                    consentScope: 'permanent_all',
-                    consentVersion: CONSENT_VERSION,
-                    consentAt: nowIso
-                };
-                setLocalConsentRecord(cleanName, record);
-                setConsentInfo(record);
-                setConsentModalOpen(false);
-                vm.setPendingPortalResume(null);
-                setStep(1);
-                window.scrollTo({ top: 0, behavior: 'smooth' });
+                if (!nameVerifiziert || !nameHash || savingConsent) return;
+                setSavingConsent(true);
+                try {
+                    const nowIso = new Date().toISOString();
+                    const cleanName = name.trim();
+                    const record = {
+                        consentRole: selectedRole,
+                        consentScope: 'permanent_all',
+                        consentVersion: CONSENT_VERSION,
+                        consentAt: nowIso
+                    };
 
-                vm.createCollectionDoc('einwilligungen_eingang', {
-                    nameRaw: { stringValue: cleanName.slice(0, 100) },
-                    nameHash: { stringValue: nameHash },
-                    nameVerifiziert: { booleanValue: true },
-                    consentRole: { stringValue: selectedRole },
-                    consentScope: { stringValue: 'permanent_all' },
-                    consentVersion: { stringValue: CONSENT_VERSION },
-                    consentAt: { stringValue: nowIso },
-                    createdAt: { stringValue: nowIso }
-                });
+                    const [statusRes, inboxRes] = await Promise.all([
+                        vm.saveConsentStatus(nameHash, record),
+                        vm.createCollectionDoc('einwilligungen_eingang', {
+                            nameRaw: { stringValue: cleanName.slice(0, 100) },
+                            nameHash: { stringValue: nameHash },
+                            nameVerifiziert: { booleanValue: true },
+                            consentRole: { stringValue: selectedRole },
+                            consentScope: { stringValue: 'permanent_all' },
+                            consentVersion: { stringValue: CONSENT_VERSION },
+                            consentAt: { stringValue: nowIso },
+                            createdAt: { stringValue: nowIso }
+                        })
+                    ]);
+
+                    if (!statusRes.ok || !inboxRes.ok) {
+                        vm.showToast("Einwilligung konnte nicht gespeichert werden. Bitte prüfe deine Verbindung und Firestore-Regeln.", "error");
+                        return;
+                    }
+
+                    setConsentInfo(record);
+                    setConsentModalOpen(false);
+                    vm.setPendingPortalResume(null);
+                    setStep(1);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                } finally {
+                    setSavingConsent(false);
+                }
             };
 
             const setGdStatus = (gdId, status) => {
@@ -2413,8 +2568,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                     setStep(0);
                     return;
                 }
-                const activeConsent = consentInfo || getLocalConsentRecord(name.trim());
-                if (!activeConsent || !activeConsent.consentAt) {
+                if (!consentInfo || !consentInfo.consentAt) {
                     setConsentModalOpen(true);
                     return;
                 }
@@ -2428,10 +2582,11 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                         nameHash: { stringValue: nameHash },
                         nameVerifiziert: { booleanValue: true },
                         eintraegeJson: { stringValue: JSON.stringify(eintraege) },
-                        kommentar: { stringValue: kommentar.trim().slice(0, 500) },
-                        consentRole: { stringValue: activeConsent.consentRole || "parent" },
-                        consentScope: { stringValue: activeConsent.consentScope || "permanent_all" },
-                        consentAt: { stringValue: activeConsent.consentAt },
+                        kommentar: { stringValue: "" },
+                        consentRole: { stringValue: consentInfo.consentRole || "parent" },
+                        consentScope: { stringValue: consentInfo.consentScope || "permanent_all" },
+                        consentVersion: { stringValue: consentInfo.consentVersion || CONSENT_VERSION },
+                        consentAt: { stringValue: consentInfo.consentAt },
                         createdAt: { stringValue: nowIso }
                     });
                     if (!res.ok) throw new Error(res.error || "Speichern fehlgeschlagen");
@@ -2510,7 +2665,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                                 Deine Angaben für <strong>{umfrage.titel}</strong> wurden sicher an die Messdienerleitung übermittelt. Sobald alle Rückmeldungen da sind, erstellen wir daraus einen fairen Plan für alle.
                             </p>
                             <div className="space-y-3">
-                                <button onClick={() => { setStep(0); setName(""); setNameVerifiziert(false); setNameHash(""); setNameErrorState(null); setEintraege({}); setKommentar(""); }} className="w-full bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold py-3 rounded-xl transition">
+                                <button onClick={() => { setStep(0); setName(""); setNameVerifiziert(false); setNameHash(""); setNameErrorState(null); setConsentInfo(null); setEintraege({}); }} className="w-full bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold py-3 rounded-xl transition">
                                     Für ein weiteres Kind / Geschwisterkind eintragen
                                 </button>
                                 <button onClick={exitPortal} className="text-gray-400 hover:text-gray-600 text-sm font-medium pt-2 block w-full">
@@ -2583,7 +2738,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                                             type="text"
                                             autoComplete="name"
                                             value={name}
-                                            onChange={e => { setName(e.target.value); setNameErrorState(null); }}
+                                            onChange={e => { setName(e.target.value); setNameErrorState(null); setConsentInfo(null); }}
                                             onKeyDown={e => e.key === 'Enter' && handleNameWeiter()}
                                             placeholder="Vor- und Nachname eintippen..."
                                             className="w-full border-b-2 border-gray-200 focus:border-indigo-600 pb-2.5 text-lg outline-none bg-transparent transition-colors"
@@ -2749,7 +2904,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                                         <h2 className="text-xl font-black text-gray-900 mb-1">Deine Übersicht</h2>
                                         <p className="text-xs text-gray-500 mb-5">Bitte prüfe kurz deine Angaben und tippe unten auf „Antwort absenden“.</p>
 
-                                        <div className="space-y-3 mb-6">
+                                        <div className="space-y-3">
                                             {gottesdienste.map((gd, idx) => {
                                                 const ent = eintraege[gd.id] || { status: '', aufgaben: [] };
                                                 const badge = ent.status === 'ja'
@@ -2774,17 +2929,6 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                                                 );
                                             })}
                                         </div>
-
-                                        <div>
-                                            <label className="block text-sm font-bold text-gray-700 mb-1.5">Optionaler Hinweis / Wunsch</label>
-                                            <textarea
-                                                rows="3"
-                                                value={kommentar}
-                                                onChange={e => setKommentar(e.target.value)}
-                                                placeholder="z. B. Gerne zusammen mit Geschwistern, maximal 1-2 Dienste..."
-                                                className="w-full border border-gray-300 rounded-xl p-3 text-sm focus:border-indigo-500 outline-none"
-                                            ></textarea>
-                                        </div>
                                     </div>
 
                                     <div className="flex justify-between items-center pt-2">
@@ -2806,7 +2950,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                     <FirstUseConsentModal
                         isOpen={consentModalOpen}
                         personName={name.trim()}
-                        isSaving={false}
+                        isSaving={savingConsent}
                         onAccept={handleFirstConsentAccepted}
                         onCancel={() => {
                             setConsentModalOpen(false);
@@ -2819,7 +2963,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
         }
 
         // =========================================================================
-        // 6. ABWESENHEITEN-PORTAL (WRITE-ONLY BRIEFKASTEN + ERST-EINWILLIGUNGS-POPUP)
+        // 6. ABWESENHEITEN-PORTAL (WRITE-ONLY BRIEFKASTEN + CLOUD-EINWILLIGUNG)
         // =========================================================================
         function AbwesenheitenPortal() {
             const vm = useViewModel();
@@ -2833,6 +2977,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
             const [showWarningModal, setShowWarningModal] = useState(false);
             const [consentModalOpen, setConsentModalOpen] = useState(() => Boolean(vm.pendingPortalResume?.portal === 'abwesenheiten' && vm.pendingPortalResume?.nameVerifiziert));
             const [consentInfo, setConsentInfo] = useState(null);
+            const [savingConsent, setSavingConsent] = useState(false);
             const [isSaving, setIsSaving] = useState(false);
 
             useEffect(() => {
@@ -2841,16 +2986,17 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                 }
             }, []);
 
-            const proceedAfterNameVerified = (cleanName, hash) => {
+            const proceedAfterNameVerified = async (cleanName, hash) => {
                 setNameVerifiziert(true);
                 setNameHash(hash);
                 setNameErrorState(null);
 
-                const existingConsent = getLocalConsentRecord(cleanName);
+                const existingConsent = await vm.checkConsentStatus(hash);
                 if (existingConsent && existingConsent.consentAt) {
                     setConsentInfo(existingConsent);
                     setStep(2);
                 } else {
+                    setConsentInfo(null);
                     vm.setPendingPortalResume({
                         portal: 'abwesenheiten',
                         name: cleanName,
@@ -2872,7 +3018,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                 try {
                     const checkRes = await vm.checkMiniNameVerification(cleanName);
                     if (checkRes.status === 'valid') {
-                        proceedAfterNameVerified(cleanName, checkRes.hash);
+                        await proceedAfterNameVerified(cleanName, checkRes.hash);
                     } else if (checkRes.status === 'error') {
                         setNameErrorState('error');
                     } else {
@@ -2884,31 +3030,44 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
             };
 
             const handleFirstConsentAccepted = async (selectedRole) => {
-                if (!nameVerifiziert || !nameHash) return;
-                const nowIso = new Date().toISOString();
-                const cleanName = name.trim();
-                const record = {
-                    consentRole: selectedRole,
-                    consentScope: 'permanent_all',
-                    consentVersion: CONSENT_VERSION,
-                    consentAt: nowIso
-                };
-                setLocalConsentRecord(cleanName, record);
-                setConsentInfo(record);
-                setConsentModalOpen(false);
-                vm.setPendingPortalResume(null);
-                setStep(2);
+                if (!nameVerifiziert || !nameHash || savingConsent) return;
+                setSavingConsent(true);
+                try {
+                    const nowIso = new Date().toISOString();
+                    const cleanName = name.trim();
+                    const record = {
+                        consentRole: selectedRole,
+                        consentScope: 'permanent_all',
+                        consentVersion: CONSENT_VERSION,
+                        consentAt: nowIso
+                    };
 
-                vm.createCollectionDoc('einwilligungen_eingang', {
-                    nameRaw: { stringValue: cleanName.slice(0, 100) },
-                    nameHash: { stringValue: nameHash },
-                    nameVerifiziert: { booleanValue: true },
-                    consentRole: { stringValue: selectedRole },
-                    consentScope: { stringValue: 'permanent_all' },
-                    consentVersion: { stringValue: CONSENT_VERSION },
-                    consentAt: { stringValue: nowIso },
-                    createdAt: { stringValue: nowIso }
-                });
+                    const [statusRes, inboxRes] = await Promise.all([
+                        vm.saveConsentStatus(nameHash, record),
+                        vm.createCollectionDoc('einwilligungen_eingang', {
+                            nameRaw: { stringValue: cleanName.slice(0, 100) },
+                            nameHash: { stringValue: nameHash },
+                            nameVerifiziert: { booleanValue: true },
+                            consentRole: { stringValue: selectedRole },
+                            consentScope: { stringValue: 'permanent_all' },
+                            consentVersion: { stringValue: CONSENT_VERSION },
+                            consentAt: { stringValue: nowIso },
+                            createdAt: { stringValue: nowIso }
+                        })
+                    ]);
+
+                    if (!statusRes.ok || !inboxRes.ok) {
+                        vm.showToast("Einwilligung konnte nicht gespeichert werden. Bitte prüfe deine Verbindung und Firestore-Regeln.", "error");
+                        return;
+                    }
+
+                    setConsentInfo(record);
+                    setConsentModalOpen(false);
+                    vm.setPendingPortalResume(null);
+                    setStep(2);
+                } finally {
+                    setSavingConsent(false);
+                }
             };
 
             const formatDate = (isoStr) => { 
@@ -2924,8 +3083,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                     setStep(1);
                     return;
                 }
-                const activeConsent = consentInfo || getLocalConsentRecord(name.trim());
-                if (!activeConsent || !activeConsent.consentAt) {
+                if (!consentInfo || !consentInfo.consentAt) {
                     setConsentModalOpen(true);
                     return;
                 }
@@ -2945,9 +3103,10 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                         nameHash: { stringValue: nameHash },
                         nameVerifiziert: { booleanValue: true },
                         eintraegeJson: { stringValue: JSON.stringify(cleanEintraege) },
-                        consentRole: { stringValue: activeConsent.consentRole || "parent" },
-                        consentScope: { stringValue: activeConsent.consentScope || "permanent_all" },
-                        consentAt: { stringValue: activeConsent.consentAt },
+                        consentRole: { stringValue: consentInfo.consentRole || "parent" },
+                        consentScope: { stringValue: consentInfo.consentScope || "permanent_all" },
+                        consentVersion: { stringValue: consentInfo.consentVersion || CONSENT_VERSION },
+                        consentAt: { stringValue: consentInfo.consentAt },
                         createdAt: { stringValue: nowIso }
                     });
 
@@ -2978,11 +3137,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
 
                 const hatUeberschneidung = valide.some(e => {
                     if (!vm.planGeneriertBis || !e.start) return false;
-                    const planLimit = new Date(vm.planGeneriertBis);
-                    planLimit.setHours(23, 59, 59, 999);
-                    const startDate = new Date(e.start);
-                    startDate.setHours(0, 0, 0, 0);
-                    return startDate <= planLimit;
+                    return e.start <= vm.planGeneriertBis;
                 });
 
                 if (hatUeberschneidung) {
@@ -2992,6 +3147,8 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                 }
             };
 
+            const todayLocalIso = getTodayLocalIso();
+
             if (step === 3) {
                 return (
                     <div className="min-h-screen w-full bg-gray-50 flex flex-col items-center justify-center p-4">
@@ -3000,7 +3157,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                             <h1 className="text-3xl font-bold text-gray-900 mb-2">Erfolgreich gesendet!</h1>
                             <p className="text-gray-600 mb-8">Deine Abwesenheiten wurden sicher an die Messdienerleitung übermittelt.</p>
                             <button onClick={() => { setStep(2); setNeueEintraege([{ id: safeUUID(), type: 'single', start: '', end: '' }]); }} className="text-blue-600 font-bold hover:underline block w-full mb-4">Weitere Termine für {name} eintragen</button>
-                            <button onClick={() => { setStep(1); setName(""); setNameVerifiziert(false); setNameHash(""); setNameErrorState(null); setNeueEintraege([{ id: safeUUID(), type: 'single', start: '', end: '' }]); }} className="text-gray-700 font-bold hover:underline block w-full mb-4">Für ein weiteres Kind eintragen</button>
+                            <button onClick={() => { setStep(1); setName(""); setNameVerifiziert(false); setNameHash(""); setNameErrorState(null); setConsentInfo(null); setNeueEintraege([{ id: safeUUID(), type: 'single', start: '', end: '' }]); }} className="text-gray-700 font-bold hover:underline block w-full mb-4">Für ein weiteres Kind eintragen</button>
                             <button onClick={() => vm.setRoute('landing')} className="text-gray-500 font-medium">Zurück zur Startseite</button>
                         </div>
                         <LegalFooter className="mt-6" />
@@ -3030,7 +3187,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                                             type="text"
                                             autoComplete="name"
                                             value={name}
-                                            onChange={e => { setName(e.target.value); setNameErrorState(null); }}
+                                            onChange={e => { setName(e.target.value); setNameErrorState(null); setConsentInfo(null); }}
                                             onKeyDown={e => e.key === 'Enter' && handleNameSubmit()}
                                             placeholder="Vor- und Nachname..."
                                             className="w-full border-b border-gray-300 focus:border-red-500 pb-2 text-lg outline-none bg-transparent transition-colors"
@@ -3081,7 +3238,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                                                 <span className="text-xs bg-amber-50 text-amber-700 px-2 py-0.5 rounded-full font-bold">Wird geprüft</span>
                                             )}
                                         </div>
-                                        <button onClick={() => setStep(1)} className="text-xs font-bold text-red-500 hover:underline">Name ändern</button>
+                                        <button onClick={() => { setStep(1); setConsentInfo(null); }} className="text-xs font-bold text-red-500 hover:underline">Name ändern</button>
                                     </div>
 
                                     {neueEintraege.map((eintrag) => (
@@ -3092,7 +3249,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                                                 </button>
                                             )}
                                             <label className="block text-lg font-medium text-gray-800 mb-6">Start der Abwesenheit <span className="text-red-500">*</span></label>
-                                            <input type="date" value={eintrag.start} onChange={e => setNeueEintraege(neueEintraege.map(x=>x.id===eintrag.id?{...x,start:e.target.value}:x))} min={new Date().toISOString().split('T')[0]} className="w-full md:w-1/2 border-b border-gray-300 focus:border-red-500 pb-2 text-lg outline-none bg-transparent mb-8" />
+                                            <input type="date" value={eintrag.start} onChange={e => setNeueEintraege(neueEintraege.map(x=>x.id===eintrag.id?{...x,start:e.target.value}:x))} min={todayLocalIso} className="w-full md:w-1/2 border-b border-gray-300 focus:border-red-500 pb-2 text-lg outline-none bg-transparent mb-8" />
                                             <label className="block text-lg font-medium text-gray-800 mb-4">Nur an diesem Tag oder längerer Zeitraum? <span className="text-red-500">*</span></label>
                                             <div className="space-y-3 mb-8">
                                                 <label className="flex items-center space-x-3 cursor-pointer p-2 rounded-lg hover:bg-gray-50">
@@ -3107,7 +3264,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                                             {eintrag.type === 'period' && (
                                                 <div className="bg-red-50 p-6 rounded-xl border border-red-100">
                                                     <label className="block text-lg font-medium text-gray-800 mb-2">Bis wann?</label>
-                                                    <input type="date" value={eintrag.end} onChange={e => setNeueEintraege(neueEintraege.map(x=>x.id===eintrag.id?{...x,end:e.target.value}:x))} min={eintrag.start || new Date().toISOString().split('T')[0]} className="w-full md:w-1/2 border-b border-gray-300 focus:border-red-500 pb-2 text-lg outline-none bg-transparent" />
+                                                    <input type="date" value={eintrag.end} onChange={e => setNeueEintraege(neueEintraege.map(x=>x.id===eintrag.id?{...x,end:e.target.value}:x))} min={eintrag.start || todayLocalIso} className="w-full md:w-1/2 border-b border-gray-300 focus:border-red-500 pb-2 text-lg outline-none bg-transparent" />
                                                 </div>
                                             )}
                                         </div>
@@ -3119,7 +3276,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                                     </div>
 
                                     <div className="flex justify-between items-center mt-6 pb-10">
-                                        <button onClick={() => setStep(1)} disabled={isSaving} className="text-gray-500 font-bold hover:bg-gray-100 px-4 py-2 rounded-lg transition">Zurück</button>
+                                        <button onClick={() => { setStep(1); setConsentInfo(null); }} disabled={isSaving} className="text-gray-500 font-bold hover:bg-gray-100 px-4 py-2 rounded-lg transition">Zurück</button>
                                         <button onClick={handleSubmitFinal} disabled={isSaving} className="bg-red-500 hover:bg-red-600 disabled:opacity-40 text-white font-bold px-8 py-3 rounded-xl transition shadow-md flex items-center">
                                             {isSaving ? <i className="fa-solid fa-circle-notch fa-spin mr-2"></i> : null}
                                             {isSaving ? "Sende..." : "Senden"}
@@ -3134,7 +3291,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                     <FirstUseConsentModal
                         isOpen={consentModalOpen}
                         personName={name.trim()}
-                        isSaving={false}
+                        isSaving={savingConsent}
                         onAccept={handleFirstConsentAccepted}
                         onCancel={() => {
                             setConsentModalOpen(false);
@@ -3303,7 +3460,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
             const vm = useViewModel();
             return (
                 <div className="md:hidden bg-white text-gray-900 p-4 pt-10 flex items-center shadow-sm sticky top-0 z-50 border-b border-gray-200 shrink-0">
-                    <button onClick={() => vm.setActiveTab('menu')} className="text-blue-600 hover:text-blue-800 p-2 pl-0 flex items-center font-semibold">
+                    <button onClick={() => vm.navigateAdminTab('menu')} className="text-blue-600 hover:text-blue-800 p-2 pl-0 flex items-center font-semibold">
                         <i className="fa-solid fa-chevron-left text-lg mr-1.5"></i> Menü
                     </button>
                     <h1 className="text-xl font-bold ml-2 flex-1 truncate">{title}</h1>
@@ -3312,7 +3469,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
         }
 
         function Sidebar() {
-            const { activeTab, setActiveTab, logoutAdmin, abwesenheitenEingang, festtagsEingang, einwilligungenEingang } = useViewModel();
+            const { activeTab, navigateAdminTab, logoutAdmin, abwesenheitenEingang, festtagsEingang, einwilligungenEingang } = useViewModel();
             const abwCount = (abwesenheitenEingang || []).length + (einwilligungenEingang || []).length;
             const festCount = (festtagsEingang || []).length;
 
@@ -3352,7 +3509,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                                         {sec.items.map(item => (
                                             <li key={item.id}>
                                                 <button 
-                                                    onClick={() => setActiveTab(item.id)} 
+                                                    onClick={() => navigateAdminTab(item.id)} 
                                                     className={`w-full flex items-center justify-between px-3 py-2 rounded-lg transition text-[14px] font-medium ${activeTab === item.id ? 'bg-[#007aff] text-white shadow-sm' : 'text-gray-700 hover:bg-gray-200'}`}
                                                 >
                                                     <span className="flex items-center truncate">
@@ -3387,7 +3544,8 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
             const [umfragen, setUmfragen] = useState([]);
             const [selectedId, setSelectedId] = useState(null);
             const [draft, setDraft] = useState(null);
-            const [hasUnsaved, setHasUnsaved] = useState(false);
+            const hasUnsaved = vm.hasUnsavedFesttage;
+            const setHasUnsaved = vm.setHasUnsavedFesttage;
             const [antworten, setAntworten] = useState([]);
             const [subTab, setSubTab] = useState('editor');
             const [loadingList, setLoadingList] = useState(true);
@@ -3405,6 +3563,10 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
             const [vormerkSaving, setVormerkSaving] = useState(false);
             const [manualInboxAssign, setManualInboxAssign] = useState({});
             const [processingInboxId, setProcessingInboxId] = useState(null);
+
+            useEffect(() => {
+                return () => vm.setHasUnsavedFesttage(false);
+            }, []);
 
             const loadAllUmfragen = async (keepSelectedId = null) => {
                 setLoadingList(true);
@@ -3447,6 +3609,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
             }, []);
 
             useEffect(() => {
+                setFilterGdId('alle');
                 if (selectedId) {
                     const found = umfragen.find(u => u.id === selectedId);
                     if (found) {
@@ -3457,8 +3620,26 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                 } else {
                     setDraft(null);
                     setAntworten([]);
+                    setHasUnsaved(false);
                 }
             }, [selectedId]);
+
+            const handleSelectUmfrage = (nextId) => {
+                if (nextId === selectedId) return;
+                if (hasUnsaved) {
+                    vm.showConfirm(
+                        "Ungespeicherte Änderungen",
+                        "Du hast ungespeicherte Änderungen an dieser Umfrage. Wirklich wechseln und Änderungen verwerfen?",
+                        () => {
+                            setHasUnsaved(false);
+                            setSelectedId(nextId);
+                        },
+                        "Verwerfen"
+                    );
+                    return;
+                }
+                setSelectedId(nextId);
+            };
 
             const updateDraft = (updater) => {
                 setDraft(prev => {
@@ -3521,6 +3702,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                         if (ok) {
                             setUmfragen(prev => prev.filter(x => x.id !== u.id));
                             if (selectedId === u.id) {
+                                setHasUnsaved(false);
                                 setSelectedId(null);
                                 setDraft(null);
                             }
@@ -3573,7 +3755,6 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
 
             const getShareUrl = (id) => {
                 return buildSafeAppUrl({
-                    id: (vm.firebaseProjectId && vm.firebaseProjectId !== DEFAULT_FIREBASE_PROJECT_ID) ? vm.firebaseProjectId : "",
                     c: vm.gemeindeCode || "",
                     umfrage: id
                 });
@@ -4032,7 +4213,7 @@ ${JSON.stringify(inputData)}`;
                                     return (
                                         <button
                                             key={u.id}
-                                            onClick={() => setSelectedId(u.id)}
+                                            onClick={() => handleSelectUmfrage(u.id)}
                                             className={`w-full text-left p-4 rounded-xl border transition ${selectedId === u.id ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'bg-gray-50 md:bg-white border-gray-200 hover:bg-indigo-50/40 text-gray-800'}`}
                                         >
                                             <div className="flex items-center justify-between gap-2 mb-1">
@@ -4070,7 +4251,7 @@ ${JSON.stringify(inputData)}`;
                                 <div className="bg-white border-b border-gray-200 px-4 md:px-8 pt-4 pb-0 shrink-0">
                                     <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                                         <div className="flex items-center space-x-3">
-                                            <button onClick={() => setSelectedId(null)} className="md:hidden text-indigo-600 font-bold text-sm flex items-center">
+                                            <button onClick={() => handleSelectUmfrage(null)} className="md:hidden text-indigo-600 font-bold text-sm flex items-center">
                                                 <i className="fa-solid fa-chevron-left mr-1"></i> Liste
                                             </button>
                                             <h1 className="text-xl md:text-2xl font-black text-gray-900 truncate max-w-[240px] md:max-w-md">{draft.titel}</h1>
@@ -4884,7 +5065,9 @@ ${JSON.stringify(inputData)}`;
                             typ: d.anlass,
                             uhrzeit: d.uhrzeit,
                             gruppe: d.gruppe,
-                            messdiener: (d.minis || []).join(', ') || "-"
+                            messdiener: (d.minis || []).join(', ') || "-",
+                            manuellerBedarf: d.manuellerBedarf || null,
+                            manuellerText: d.manuellerText || null
                         }));
                         await vm.syncDoc('aktuellerPlan', {
                             planDataJson: { stringValue: JSON.stringify(planForCloud) },
@@ -4895,7 +5078,10 @@ ${JSON.stringify(inputData)}`;
             };
 
             const handleSave = async () => { 
-                const nextDienste = vm.dienste.map(d => d.id === edit.id ? edit : d);
+                const exists = vm.dienste.some(d => d.id === edit.id);
+                const nextDienste = exists
+                    ? vm.dienste.map(d => d.id === edit.id ? edit : d)
+                    : [...vm.dienste, edit];
                 vm.setDienste(nextDienste);
                 await syncUpdatedDienste(nextDienste);
                 onClose(); 
@@ -4966,6 +5152,17 @@ ${JSON.stringify(inputData)}`;
             const vm = useViewModel();
             const [editingDienst, setEditingDienst] = useState(null);
             const [pdfAbbreviateNames, setPdfAbbreviateNames] = useState(false);
+            const [pdfPreviewUrl, setPdfPreviewUrl] = useState(null);
+
+            useEffect(() => {
+                if (!vm.pdfFile) {
+                    setPdfPreviewUrl(null);
+                    return;
+                }
+                const objUrl = URL.createObjectURL(vm.pdfFile);
+                setPdfPreviewUrl(objUrl);
+                return () => URL.revokeObjectURL(objUrl);
+            }, [vm.pdfFile]);
 
             const getWeekIdentifier = (dateStr) => { 
                 const d = vm.parseDateStr(dateStr); if (!d) return safeUUID(); 
@@ -5022,7 +5219,14 @@ ${JSON.stringify(inputData)}`;
                     let alleWochen = [...new Set(rawDienste.map(d => getWeekIdentifier(d.datum)))].sort();
                     let aktuelleGruppe = (vm.gruppen||[])[0]?.name || "A"; if (alleWochen.length > 0 && wochenGruppen[alleWochen[0]]) aktuelleGruppe = wochenGruppen[alleWochen[0]];
                     const gruppenNamen = (vm.gruppen||[]).map(g => g.name);
-                    alleWochen.forEach(woche => { if (wochenGruppen[woche]) aktuelleGruppe = wochenGruppen[woche]; wochenGruppen[woche] = aktuelleGruppe; aktuelleGruppe = gruppenNamen[(gruppenNamen.indexOf(aktuelleGruppe) + 1) % gruppenNamen.length]; });
+                    alleWochen.forEach(woche => {
+                        if (wochenGruppen[woche]) aktuelleGruppe = wochenGruppen[woche];
+                        wochenGruppen[woche] = aktuelleGruppe;
+                        if (gruppenNamen.length > 0) {
+                            const idx = gruppenNamen.indexOf(aktuelleGruppe);
+                            aktuelleGruppe = gruppenNamen[((idx >= 0 ? idx : 0) + 1) % gruppenNamen.length];
+                        }
+                    });
 
                     let bereinigteDienste = [];
                     rawDienste.forEach(raw => {
@@ -5107,11 +5311,21 @@ ${JSON.stringify(inputData)}`;
                     vm.setDienste(neueDienste);
                     if (planMaxDate) { 
                         const maxIso = `${planMaxDate.getFullYear()}-${String(planMaxDate.getMonth()+1).padStart(2,'0')}-${String(planMaxDate.getDate()).padStart(2,'0')}`;
-                        if (!vm.planGeneriertBis || new Date(maxIso) > new Date(vm.planGeneriertBis)) vm.setPlanGeneriertBis(maxIso); 
+                        if (!vm.planGeneriertBis || maxIso > vm.planGeneriertBis) vm.setPlanGeneriertBis(maxIso); 
                     }
                     vm.setAppState('assigned'); 
                     
-                    const planForCloud = neueDienste.map(d => ({ art: 'gottesdienst', wochentag: d.wochentag, datum: d.datum, typ: d.anlass, uhrzeit: d.uhrzeit, gruppe: d.gruppe, messdiener: (d.minis||[]).join(', ') || "-" }));
+                    const planForCloud = neueDienste.map(d => ({
+                        art: 'gottesdienst',
+                        wochentag: d.wochentag,
+                        datum: d.datum,
+                        typ: d.anlass,
+                        uhrzeit: d.uhrzeit,
+                        gruppe: d.gruppe,
+                        messdiener: (d.minis||[]).join(', ') || "-",
+                        manuellerBedarf: d.manuellerBedarf || null,
+                        manuellerText: d.manuellerText || null
+                    }));
                     await vm.syncDoc('aktuellerPlan', { planDataJson: { stringValue: JSON.stringify(planForCloud) }, timestamp: { stringValue: Date.now().toString() } }, token);
                 } catch (e) {
                     vm.showToast("Fehler beim Abrufen der aktuellen Abwesenheiten aus der Cloud!", "error");
@@ -5225,9 +5439,9 @@ ${JSON.stringify(inputData)}`;
                             <div className="flex flex-col h-full">
                                 <h2 className="text-2xl font-bold text-gray-900 mb-2">2. Abgleichen</h2>
                                 <p className="text-gray-500 text-sm mb-4">Prüfe die erkannten Termine. Klicke auf eine Kachel, um sie zu bearbeiten.</p>
-                                {vm.pdfFile && (
+                                {pdfPreviewUrl && (
                                     <div className="w-full flex-1 mb-4 border border-gray-200 rounded-xl overflow-hidden bg-gray-100 hidden md:block">
-                                        <iframe src={URL.createObjectURL(vm.pdfFile)} className="w-full h-full border-none" title="PDF Vorschau"></iframe>
+                                        <iframe src={pdfPreviewUrl} className="w-full h-full border-none" title="PDF Vorschau"></iframe>
                                     </div>
                                 )}
                                 <div className="flex-shrink-0 space-y-3">
@@ -5271,7 +5485,17 @@ ${JSON.stringify(inputData)}`;
                                                 if (vm.appState === 'assigned') {
                                                     const token = await vm.ensureValidToken('admin');
                                                     if (token) {
-                                                        const planForCloud = nextDienste.map(d => ({ art: 'gottesdienst', wochentag: d.wochentag, datum: d.datum, typ: d.anlass, uhrzeit: d.uhrzeit, gruppe: d.gruppe, messdiener: (d.minis || []).join(', ') || "-" }));
+                                                        const planForCloud = nextDienste.map(d => ({
+                                                            art: 'gottesdienst',
+                                                            wochentag: d.wochentag,
+                                                            datum: d.datum,
+                                                            typ: d.anlass,
+                                                            uhrzeit: d.uhrzeit,
+                                                            gruppe: d.gruppe,
+                                                            messdiener: (d.minis || []).join(', ') || "-",
+                                                            manuellerBedarf: d.manuellerBedarf || null,
+                                                            manuellerText: d.manuellerText || null
+                                                        }));
                                                         await vm.syncDoc('aktuellerPlan', { planDataJson: { stringValue: JSON.stringify(planForCloud) }, timestamp: { stringValue: Date.now().toString() } }, token);
                                                     }
                                                 }
@@ -5316,6 +5540,7 @@ ${JSON.stringify(inputData)}`;
                 const fl = Array.isArray(proz.flambeaux) ? proz.flambeaux : ["",""];
                 const gb = Array.isArray(proz.gabenbereitung) ? proz.gabenbereitung : ["",""];
                 const kf = Array.isArray(proz.kinderfahnen) ? proz.kinderfahnen : ["",""];
+                const la = Array.isArray(proz.laternen) ? proz.laternen : ["",""];
                 const ko = Array.isArray(proz.kollekte) ? proz.kollekte : ["",""];
                 const frw = Array.isArray(proz.fahneRotWeiss2) ? proz.fahneRotWeiss2 : ["",""];
 
@@ -5327,6 +5552,7 @@ ${JSON.stringify(inputData)}`;
                 y += 6; doc.setFontSize(10); doc.setTextColor(150,150,150); doc.text("--- Kommunionkinder ---", 105, y, {align:"center"}); y+=6; doc.setFontSize(12); doc.setTextColor(0,0,0);
                 addLine("Kinderfahnen", kf[0], kf[1]); addLine("Weihrauch", proz.weihrauch); addLine("Schiffchen", proz.schiffchen);
                 y += 6; doc.setFontSize(10); doc.setTextColor(150,150,150); doc.text("--- Laternen / Himmel ---", 105, y, {align:"center"}); y+=6; doc.setFontSize(12); doc.setTextColor(0,0,0);
+                if (la[0] || la[1]) addLine("Laternen", la[0], la[1]);
                 addLine("Kollekte", ko[0], ko[1]);
                 y += 6; doc.setFontSize(10); doc.setTextColor(150,150,150); doc.text("--- Frauen ---", 105, y, {align:"center"}); y+=6; doc.setFontSize(12); doc.setTextColor(0,0,0);
                 addLine("Fahnen (Rot)", frw[0], frw[1]);
@@ -5380,9 +5606,11 @@ ${JSON.stringify(inputData)}`;
                                 const fl = Array.isArray(proz.flambeaux) ? proz.flambeaux : ["",""];
                                 const gb = Array.isArray(proz.gabenbereitung) ? proz.gabenbereitung : ["",""];
                                 const kf = Array.isArray(proz.kinderfahnen) ? proz.kinderfahnen : ["",""];
+                                const la = Array.isArray(proz.laternen) ? proz.laternen : ["",""];
+                                const ko = Array.isArray(proz.kollekte) ? proz.kollekte : ["",""];
                                 const frw = Array.isArray(proz.fahneRotWeiss2) ? proz.fahneRotWeiss2 : ["",""];
 
-                                const assigned = [...gb, ...fl, proz.weihrauch, proz.schiffchen, proz.kreuz, ...fg, ...fge, ...kf, ...frw].filter(x => x);
+                                const assigned = [...gb, ...fl, proz.weihrauch, proz.schiffchen, proz.kreuz, ...fg, ...fge, ...kf, ...la, ...ko, ...frw].filter(x => x);
                                 const available = vm.alleMinis.filter(m => !assigned.includes(m));
                                 
                                 return (
@@ -5427,6 +5655,11 @@ ${JSON.stringify(inputData)}`;
                                                 <div className="text-center text-sm font-bold text-gray-400 tracking-widest my-4">— Kommunionkinder —</div>
                                                 <div className="flex space-x-4"><div className="flex-1"><DropSlot title="Kinderfahne 1" value={kf[0]} onDrop={v => update('kinderfahnen', [v, kf[1]])} onRemove={() => update('kinderfahnen', ['', kf[1]])} /></div><div className="flex-1"><DropSlot title="Kinderfahne 2" value={kf[1]} onDrop={v => update('kinderfahnen', [kf[0], v])} onRemove={() => update('kinderfahnen', [kf[0], ''])} /></div></div>
                                                 <div className="flex justify-center space-x-4"><div className="flex-1"><DropSlot title="Weihrauch" value={proz.weihrauch} onDrop={v => update('weihrauch', v)} onRemove={() => update('weihrauch', '')} /></div><div className="flex-1"><DropSlot title="Schiffchen" value={proz.schiffchen} onDrop={v => update('schiffchen', v)} onRemove={() => update('schiffchen', '')} /></div></div>
+                                                <div className="text-center text-sm font-bold text-gray-400 tracking-widest my-4">— Laternen / Himmel —</div>
+                                                <div className="flex space-x-4"><div className="flex-1"><DropSlot title="Laterne 1" value={la[0]} onDrop={v => update('laternen', [v, la[1]])} onRemove={() => update('laternen', ['', la[1]])} /></div><div className="flex-1"><DropSlot title="Laterne 2" value={la[1]} onDrop={v => update('laternen', [la[0], v])} onRemove={() => update('laternen', [la[0], ''])} /></div></div>
+                                                <div className="flex space-x-4"><div className="flex-1"><DropSlot title="Kollekte 1" value={ko[0]} onDrop={v => update('kollekte', [v, ko[1]])} onRemove={() => update('kollekte', ['', ko[1]])} /></div><div className="flex-1"><DropSlot title="Kollekte 2" value={ko[1]} onDrop={v => update('kollekte', [ko[0], v])} onRemove={() => update('kollekte', [ko[0], ''])} /></div></div>
+                                                <div className="text-center text-sm font-bold text-gray-400 tracking-widest my-4">— Frauen —</div>
+                                                <div className="flex space-x-4"><div className="flex-1"><DropSlot title="Fahne (Rot) 1" value={frw[0]} onDrop={v => update('fahneRotWeiss2', [v, frw[1]])} onRemove={() => update('fahneRotWeiss2', ['', frw[1]])} /></div><div className="flex-1"><DropSlot title="Fahne (Rot) 2" value={frw[1]} onDrop={v => update('fahneRotWeiss2', [frw[0], v])} onRemove={() => update('fahneRotWeiss2', [frw[0], ''])} /></div></div>
                                             </div>
                                         </div>
                                     </React.Fragment>
@@ -5666,7 +5899,14 @@ ${JSON.stringify(inputData)}`;
                                     <div key={regel.id} className="bg-white rounded-xl border border-gray-200 p-4 md:p-6 shadow-sm">
                                         <div className="flex justify-between items-center mb-4 md:mb-6">
                                             <AutocompleteField value={regel.name} onChange={val => vm.setRegelmaessigeAbwesenheiten(vm.regelmaessigeAbwesenheiten.map(r => r.id === regel.id ? {...r, name: val} : r))} suggestions={vm.alleMinis} placeholder="Name..." className="font-bold text-lg border-b border-gray-300 focus:border-blue-500 outline-none w-2/3 bg-transparent pb-1" />
-                                            <button onClick={() => vm.setRegelmaessigeAbwesenheiten(vm.regelmaessigeAbwesenheiten.filter(r => r.id !== regel.id))} className="text-red-400 hover:text-red-600">
+                                            <button 
+                                                onClick={() => vm.showConfirm(
+                                                    "Wöchentliche Abwesenheit löschen?",
+                                                    `Soll der Eintrag für ${regel.name || 'diese Person'} wirklich gelöscht werden?`,
+                                                    () => vm.setRegelmaessigeAbwesenheiten(vm.regelmaessigeAbwesenheiten.filter(r => r.id !== regel.id))
+                                                )} 
+                                                className="text-red-400 hover:text-red-600"
+                                            >
                                                 <i className="fa-solid fa-trash"></i>
                                             </button>
                                         </div>
@@ -5730,8 +5970,9 @@ ${JSON.stringify(inputData)}`;
             const [manualAssignMap, setManualAssignMap] = useState({});
             const [manualEinwMap, setManualEinwMap] = useState({});
             const [busyInbox, setBusyInbox] = useState(false);
+            const [showConsentArchive, setShowConsentArchive] = useState(false);
 
-            const sorted = [...(vm.abwesenheiten || [])].sort((a,b) => new Date(a.start) - new Date(b.start));
+            const sorted = [...(vm.abwesenheiten || [])].sort((a,b) => (a.start || "").localeCompare(b.start || ""));
             const fmt = (iso) => { if(!iso)return""; const p=iso.split('-'); return p.length===3?`${p[2]}.${p[1]}.${p[0]}`:iso; };
             
             useEffect(() => {
@@ -5739,12 +5980,16 @@ ${JSON.stringify(inputData)}`;
                     try {
                         const token = await vm.ensureValidToken('admin');
                         if (!token) return;
-                        const [fields] = await Promise.all([
+                        const [fields, einwFields] = await Promise.all([
                             vm.fetchRawDocFields('urlaubsAbwesenheiten', 'admin', token),
+                            vm.fetchRawDocFields('einwilligungen', 'admin', token),
                             vm.refreshInboxes(token)
                         ]);
                         if (fields.dataJson?.stringValue) {
                             vm.setAbwesenheiten(JSON.parse(fields.dataJson.stringValue));
+                        }
+                        if (einwFields.einwilligungenJson?.stringValue) {
+                            vm.setEinwilligungenRegister(JSON.parse(einwFields.einwilligungenJson.stringValue));
                         }
                     } catch (e) {}
                 })();
@@ -5754,6 +5999,15 @@ ${JSON.stringify(inputData)}`;
                 const norm = normalizeMiniName(rawName);
                 const exact = vm.alleMinis.find(m => normalizeMiniName(m) === norm);
                 return exact || rawName.trim();
+            };
+
+            const deleteConsentHashesForPerson = async (personName, extraHash, token) => {
+                const hashesToDelete = new Set([
+                    extraHash,
+                    await computeMiniHash(personName, vm.gemeindeCode),
+                    await computeMiniHash(personName, "")
+                ].filter(Boolean));
+                await Promise.all([...hashesToDelete].map(h => vm.deleteCollectionDoc('consent_status', h, token)));
             };
 
             const acceptConsentRecord = async (item, assignedOfficialName) => {
@@ -5786,6 +6040,12 @@ ${JSON.stringify(inputData)}`;
                     if (!ok) throw new Error("Speichern der Einwilligung fehlgeschlagen");
 
                     await vm.deleteCollectionDoc('einwilligungen_eingang', item._docId, token);
+                    const officialHash = await computeMiniHash(cleanOfficial, vm.gemeindeCode);
+                    await vm.saveConsentStatus(officialHash, {
+                        consentVersion: item.consentVersion || CONSENT_VERSION,
+                        consentRole: item.consentRole || "parent",
+                        consentAt: item.consentAt || new Date().toISOString()
+                    });
                     vm.setEinwilligungenRegister(nextReg);
                     await vm.refreshInboxes(token);
                     vm.showToast(`Dauerhafte Einwilligung für ${cleanOfficial} dokumentiert.`, "success");
@@ -5794,6 +6054,38 @@ ${JSON.stringify(inputData)}`;
                 } finally {
                     setBusyInbox(false);
                 }
+            };
+
+            const revokeArchivedConsent = (entry) => {
+                vm.showConfirm(
+                    "Einwilligung löschen / widerrufen?",
+                    `Möchtest du die gespeicherte Einwilligung von „${entry.name}“ löschen? Beim nächsten Aufruf der Formulare wird ${entry.name} dann wieder neu nach dem Datenschutz gefragt.`,
+                    async () => {
+                        setBusyInbox(true);
+                        try {
+                            const token = await vm.ensureValidToken('admin');
+                            if (!token) return;
+                            const fields = await vm.fetchRawDocFields('einwilligungen', 'admin', token);
+                            let cloudReg = fields.einwilligungenJson?.stringValue ? JSON.parse(fields.einwilligungenJson.stringValue) : [];
+                            if (!Array.isArray(cloudReg)) cloudReg = [];
+
+                            const nextReg = cloudReg.filter(r => normalizeMiniName(r.name) !== normalizeMiniName(entry.name));
+                            const ok = await vm.syncDoc('einwilligungen', {
+                                einwilligungenJson: { stringValue: JSON.stringify(nextReg) }
+                            }, token);
+                            if (!ok) throw new Error("Löschen fehlgeschlagen");
+
+                            await deleteConsentHashesForPerson(entry.name, null, token);
+                            vm.setEinwilligungenRegister(nextReg);
+                            vm.showToast(`Einwilligung von ${entry.name} gelöscht.`, "success");
+                        } catch (e) {
+                            vm.showToast("Fehler beim Löschen der Einwilligung!", "error");
+                        } finally {
+                            setBusyInbox(false);
+                        }
+                    },
+                    "Einwilligung löschen"
+                );
             };
 
             const acceptInboxItem = async (item, assignedOfficialName) => {
@@ -5884,9 +6176,8 @@ ${JSON.stringify(inputData)}`;
                         if (!token) return;
                         const fields = await vm.fetchRawDocFields('urlaubsAbwesenheiten', 'admin', token);
                         let cloudList = fields.dataJson?.stringValue ? JSON.parse(fields.dataJson.stringValue) : vm.abwesenheiten;
-                        const today = new Date(); 
-                        today.setHours(0,0,0,0); 
-                        const filtered = (cloudList || []).filter(a => new Date(a.end || a.start) >= today);
+                        const todayIso = getTodayLocalIso();
+                        const filtered = (cloudList || []).filter(a => (a.end || a.start || "") >= todayIso);
                         const ok = await vm.syncDoc('urlaubsAbwesenheiten', {
                             dataJson: { stringValue: JSON.stringify(filtered) }
                         }, token);
@@ -5922,6 +6213,7 @@ ${JSON.stringify(inputData)}`;
             const inboxList = vm.abwesenheitenEingang || [];
             const verifiedCount = inboxList.filter(item => vm.alleMinis.includes(resolveOfficialName(item.nameRaw))).length;
             const einwInboxList = vm.einwilligungenEingang || [];
+            const sortedConsentRegister = [...(vm.einwilligungenRegister || [])].sort((a, b) => (a.name || "").localeCompare(b.name || ""));
 
             return (
                 <div className="h-full flex flex-col">
@@ -5934,6 +6226,9 @@ ${JSON.stringify(inputData)}`;
                                     <p className="text-gray-500 mt-1">Übernehme neue Meldungen aus dem Briefkasten in die Planungsliste (100 % Mac-App-kompatibel).</p>
                                 </div>
                                 <div className="flex flex-wrap gap-2">
+                                    <button onClick={() => setShowConsentArchive(!showConsentArchive)} className="bg-white border border-gray-300 text-gray-800 px-3.5 py-2 rounded-lg text-xs md:text-sm font-medium shadow-sm transition hover:bg-gray-50">
+                                        <i className="fa-solid fa-shield-halved mr-2 text-emerald-600"></i>Einwilligungen ({sortedConsentRegister.length})
+                                    </button>
                                     <button onClick={async () => { const t = await vm.ensureValidToken('admin'); if (t) await vm.refreshInboxes(t); vm.showToast("Briefkasten aktualisiert.", "info"); }} className="bg-white border border-gray-300 text-gray-800 px-3.5 py-2 rounded-lg text-xs md:text-sm font-medium shadow-sm transition hover:bg-gray-50">
                                         <i className="fa-solid fa-rotate mr-2"></i>Posteingang prüfen
                                     </button>
@@ -5942,6 +6237,49 @@ ${JSON.stringify(inputData)}`;
                                     </button>
                                 </div>
                             </div>
+
+                            {showConsentArchive && (
+                                <div className="bg-white border border-emerald-200 rounded-2xl p-5 md:p-6 shadow-sm space-y-4">
+                                    <div className="flex items-center justify-between">
+                                        <div>
+                                            <h2 className="text-lg font-black text-gray-900">Archivierte Datenschutz-Einwilligungen ({sortedConsentRegister.length})</h2>
+                                            <p className="text-xs text-gray-500">Wenn du hier eine Einwilligung löschst, wird die Person beim nächsten Formular-Aufruf wieder neu gefragt.</p>
+                                        </div>
+                                        <button onClick={() => setShowConsentArchive(false)} className="text-gray-400 hover:text-gray-700 p-1">
+                                            <i className="fa-solid fa-xmark text-lg"></i>
+                                        </button>
+                                    </div>
+                                    {sortedConsentRegister.length === 0 ? (
+                                        <p className="text-xs text-gray-400 italic">Noch keine Einwilligungen archiviert.</p>
+                                    ) : (
+                                        <div className="divide-y divide-gray-100 max-h-72 overflow-y-auto">
+                                            {sortedConsentRegister.map(entry => (
+                                                <div key={entry.id || entry.name} className="py-2.5 flex items-center justify-between gap-3">
+                                                    <div>
+                                                        <span className="font-bold text-sm text-gray-900">{entry.name}</span>
+                                                        <span className="ml-2 text-[11px] bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full font-semibold">
+                                                            {entry.consentRole === 'self_16plus' ? 'Selbst (ab 16 J.)' : 'Erziehungsberechtigte/r'}
+                                                        </span>
+                                                        {entry.consentAt && (
+                                                            <span className="ml-2 text-[11px] text-gray-400">
+                                                                {new Date(entry.consentAt).toLocaleDateString('de-DE')}
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                    <button
+                                                        type="button"
+                                                        disabled={busyInbox}
+                                                        onClick={() => revokeArchivedConsent(entry)}
+                                                        className="text-xs font-bold text-red-500 hover:text-red-700 bg-red-50 hover:bg-red-100 px-3 py-1.5 rounded-lg transition"
+                                                    >
+                                                        <i className="fa-solid fa-trash mr-1"></i>Löschen
+                                                    </button>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                            )}
 
                             {einwInboxList.length > 0 && (
                                 <div className="bg-emerald-50 border-2 border-emerald-200 rounded-2xl p-5 md:p-6 shadow-sm space-y-4">
@@ -6015,7 +6353,12 @@ ${JSON.stringify(inputData)}`;
                                                             disabled={busyInbox}
                                                             onClick={() => vm.showConfirm("Eintrag löschen?", `Einwilligungseingang von „${item.nameRaw}“ löschen?`, async () => {
                                                                 const t = await vm.ensureValidToken('admin');
+                                                                if (!t) return;
                                                                 await vm.deleteCollectionDoc('einwilligungen_eingang', item._docId, t);
+                                                                const stillInRegister = (vm.einwilligungenRegister || []).some(r => normalizeMiniName(r.name) === normalizeMiniName(item.nameRaw));
+                                                                if (!stillInRegister) {
+                                                                    await deleteConsentHashesForPerson(item.nameRaw, item.nameHash, t);
+                                                                }
                                                                 await vm.refreshInboxes(t);
                                                             })}
                                                             className="text-red-400 hover:text-red-600 p-2"
@@ -6243,7 +6586,16 @@ ${JSON.stringify(inputData)}`;
                                     <div key={note.id} className="bg-yellow-100/80 rounded-2xl border border-yellow-300 p-5 shadow-sm flex flex-col min-h-[250px]">
                                         <div className="flex justify-between items-center mb-3">
                                             <input type="text" value={note.titel} onChange={e => vm.setNotizen(vm.notizen.map(n => n.id === note.id ? {...n, titel: e.target.value} : n))} className="font-bold text-lg bg-transparent border-none w-full text-gray-800 outline-none" placeholder="Titel..." />
-                                            <button onClick={() => vm.setNotizen(vm.notizen.filter(n => n.id !== note.id))} className="text-red-500/70 hover:text-red-600 ml-2"><i className="fa-solid fa-trash"></i></button>
+                                            <button 
+                                                onClick={() => vm.showConfirm(
+                                                    "Notiz löschen?",
+                                                    `Möchtest du die Notiz „${note.titel || 'Unbenannt'}“ wirklich löschen?`,
+                                                    () => vm.setNotizen(vm.notizen.filter(n => n.id !== note.id))
+                                                )} 
+                                                className="text-red-500/70 hover:text-red-600 ml-2"
+                                            >
+                                                <i className="fa-solid fa-trash"></i>
+                                            </button>
                                         </div>
                                         <textarea value={note.inhalt} onChange={e => vm.setNotizen(vm.notizen.map(n => n.id === note.id ? {...n, inhalt: e.target.value} : n))} placeholder="Hier Notizen eintragen..." className="w-full flex-1 bg-transparent border-none resize-none outline-none text-gray-700 text-sm md:text-base whitespace-pre-wrap"></textarea>
                                     </div>
@@ -6286,15 +6638,27 @@ ${JSON.stringify(inputData)}`;
                         vm.showToast("Zwischenablage ist leer!", "error"); 
                         return; 
                     }
-                    vm.showConfirm("Gruppen per KI importieren?", "Hinweis: Der Text aus deiner Zwischenablage wird an Google Gemini übermittelt und überschreibt deine aktuellen Gruppen. Fortfahren?", async () => {
+                    vm.showConfirm("Gruppen per KI importieren?", "Hinweis: Der Text aus deiner Zwischenablage wird an Google Gemini übermittelt und überschreibt deine aktuellen Gruppen. Vorher wird automatisch ein JSON-Backup deiner bisherigen Gruppen heruntergeladen. Fortfahren?", async () => {
                         setKiLoading(true);
                         try {
+                            if (vm.gruppen && vm.gruppen.length > 0) {
+                                const backupBlob = new Blob([JSON.stringify(vm.gruppen, null, 2)], { type: 'application/json' });
+                                const backupUrl = URL.createObjectURL(backupBlob);
+                                const a = document.createElement('a');
+                                a.href = backupUrl;
+                                a.download = `Gruppen_Backup_${getTodayLocalIso()}.json`;
+                                a.click();
+                                URL.revokeObjectURL(backupUrl);
+                            }
+
                             const body = { contents: [{ parts: [{ text: `Extrahiere Namen und weise sie Gruppen zu. TEXT: ${text}` }] }], generationConfig: { responseMimeType: "application/json", responseSchema: { type: "ARRAY", items: { type: "OBJECT", properties: { name: { type: "STRING" }, mitglieder: { type: "ARRAY", items: { type: "STRING" } } }, required: ["name", "mitglieder"] } } } };
                             const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${vm.geminiModel}:generateContent?key=${vm.apiKey}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
                             const json = await response.json();
+                            if (json.error) throw new Error(json.error.message);
                             let cleanJsonString = json.candidates[0].content.parts[0].text.replace(/^```json/, '').replace(/^```/, '').replace(/```$/, '').trim();
                             const importierteGruppen = JSON.parse(cleanJsonString);
                             const neueGruppen = importierteGruppen.map(g => ({ id: safeUUID(), name: g.name, mitglieder: g.mitglieder }));
+                            if (neueGruppen.length === 0) throw new Error("Keine Gruppen erkannt");
                             vm.setGruppen(neueGruppen);
                             let newStat = {...vm.statistik}; 
                             neueGruppen.forEach(g => (g.mitglieder||[]).forEach(m => { if(newStat[m] === undefined) newStat[m] = 0; })); 
@@ -6344,7 +6708,7 @@ ${JSON.stringify(inputData)}`;
                             <div className="hidden md:block mb-8"><h1 className="text-3xl font-bold text-gray-900">Werkzeuge</h1></div>
                             <ToolBox icon="fa-solid fa-copy" colorClass="text-blue-500" title="Namen kopieren" desc="Kopiert alle Messdiener in die Zwischenablage." btnText={kopiert ? "Kopiert!" : "Kopieren"} onClick={handleCopy} btnClass="bg-blue-600 text-white" />
                             <ToolBox icon="fa-solid fa-file-pdf" colorClass="text-orange-500" title="Gruppen-Liste (PDF)" desc="Erstellt ein druckfertiges PDF." btnText="Herunterladen" onClick={exportiereGruppenPDF} btnClass="bg-orange-500 text-white" />
-                            <ToolBox icon="fa-solid fa-wand-magic-sparkles" colorClass="text-purple-500" title="KI Import" desc="Kopiere einen Text mit Gruppen und Namen. Die KI überschreibt deine aktuellen Gruppen." btnText="Aus Zwischenablage importieren" onClick={handleKiImport} loading={kiLoading} btnClass="bg-purple-600 text-white" />
+                            <ToolBox icon="fa-solid fa-wand-magic-sparkles" colorClass="text-purple-500" title="KI Import" desc="Kopiere einen Text mit Gruppen und Namen. Die KI überschreibt deine aktuellen Gruppen (mit automatischem Backup)." btnText="Aus Zwischenablage importieren" onClick={handleKiImport} loading={kiLoading} btnClass="bg-purple-600 text-white" />
                         </div>
                     </div>
                 </div>
@@ -6567,7 +6931,11 @@ ${JSON.stringify(inputData)}`;
                             const hashWithCode = await computeMiniHash(personName, vm.gemeindeCode);
                             const hashNoCode = await computeMiniHash(personName, "");
                             tasks.push(vm.deleteCollectionDoc('valid_minis', hashWithCode, token));
-                            if (hashNoCode !== hashWithCode) tasks.push(vm.deleteCollectionDoc('valid_minis', hashNoCode, token));
+                            tasks.push(vm.deleteCollectionDoc('consent_status', hashWithCode, token));
+                            if (hashNoCode !== hashWithCode) {
+                                tasks.push(vm.deleteCollectionDoc('valid_minis', hashNoCode, token));
+                                tasks.push(vm.deleteCollectionDoc('consent_status', hashNoCode, token));
+                            }
 
                             await Promise.all(tasks);
                             await vm.refreshInboxes(token);
@@ -6599,9 +6967,9 @@ ${JSON.stringify(inputData)}`;
                     <MobileTopBar title="Messdiener" />
                     <div className="flex-1 overflow-y-auto p-6 md:p-10 bg-gray-50/50">
                         <div className="max-w-4xl mx-auto md:mx-0">
-                            <div className="hidden md:flex justify-between items-end mb-4">
+                            <div className="flex flex-wrap justify-between items-end gap-3 mb-4">
                                 <div>
-                                    <h1 className="text-3xl font-bold text-gray-900">Gruppen ({(vm.gruppen || []).length}/6)</h1>
+                                    <h1 className="text-2xl md:text-3xl font-bold text-gray-900">Gruppen ({(vm.gruppen || []).length}/6)</h1>
                                     <p className="text-xs text-gray-500 mt-1">
                                         Document-Icon = Art.-15-Datenauskunft • Mülleimer = vollständige Löschung nach Art. 17 DSGVO • Grünes Schild = dauerhafte Einwilligung dokumentiert ({consentLookup.size}/{vm.alleMinis.length}).
                                     </p>
@@ -6652,6 +7020,13 @@ ${JSON.stringify(inputData)}`;
             const [pwdStatus, setPwdStatus] = useState("");
             const [syncingHashes, setSyncingHashes] = useState(false);
             const [togglingWartung, setTogglingWartung] = useState(false);
+            const [codeInput, setCodeInput] = useState(vm.gemeindeCode || "");
+            const [savingCode, setSavingCode] = useState(false);
+            const [unlockCloudConfig, setUnlockCloudConfig] = useState(false);
+
+            useEffect(() => {
+                setCodeInput(vm.gemeindeCode || "");
+            }, [vm.gemeindeCode]);
 
             const handleToggleWartungsmodus = async () => {
                 if (togglingWartung) return;
@@ -6671,6 +7046,18 @@ ${JSON.stringify(inputData)}`;
                     }
                 } finally {
                     setTogglingWartung(false);
+                }
+            };
+
+            const handleSaveCodeword = async () => {
+                if (savingCode) return;
+                setSavingCode(true);
+                try {
+                    const ok = await vm.saveGemeindeCodeNow(codeInput);
+                    if (ok) vm.showToast("Gemeinde-Codewort gespeichert & Prüf-Hashes aktualisiert!", "success");
+                    else vm.showToast("Fehler beim Speichern des Codeworts!", "error");
+                } finally {
+                    setSavingCode(false);
                 }
             };
 
@@ -6717,7 +7104,8 @@ ${JSON.stringify(inputData)}`;
                     const token = await vm.ensureValidToken('admin');
                     if (!token) return;
                     const res = await vm.syncValidMinisHashes(vm.gruppen, vm.gemeindeCode, token);
-                    if (res.ok) vm.showToast(`Namens-Prüfindex aktualisiert (${res.count} Einträge)!`, "success");
+                    await vm.syncConsentStatusHashes(vm.einwilligungenRegister, vm.einwilligungenEingang, vm.gemeindeCode, token);
+                    if (res.ok) vm.showToast(`Namens- & Einwilligungs-Prüfindex aktualisiert (${res.count} Einträge)!`, "success");
                     else vm.showToast("Fehler beim Aktualisieren des Prüfindex (bitte Firestore Rules prüfen).", "error");
                 } finally {
                     setSyncingHashes(false);
@@ -6726,7 +7114,6 @@ ${JSON.stringify(inputData)}`;
 
             const copyAbwesenheitenLink = () => {
                 const url = buildSafeAppUrl({
-                    id: (vm.firebaseProjectId && vm.firebaseProjectId !== DEFAULT_FIREBASE_PROJECT_ID) ? vm.firebaseProjectId : "",
                     c: vm.gemeindeCode || ""
                 });
                 const ta = document.createElement("textarea");
@@ -6809,11 +7196,32 @@ ${JSON.stringify(inputData)}`;
                                         <i className="fa-solid fa-circle-check text-emerald-600 mr-1.5"></i>
                                         Cloud verbunden: <strong>{vm.alleMinis.length}</strong> Messdiener • <strong>{vm.validMinisCount ?? '–'}</strong> Prüf-Hashes • <strong>{(vm.einwilligungenRegister || []).length}</strong> Einwilligungen
                                     </span>
+                                    <button
+                                        type="button"
+                                        onClick={() => setUnlockCloudConfig(!unlockCloudConfig)}
+                                        className="text-emerald-800 font-bold underline hover:text-emerald-950"
+                                    >
+                                        {unlockCloudConfig ? "Sperren" : "Verbindungsdaten bearbeiten"}
+                                    </button>
                                 </div>
                                 <label className="block text-sm text-gray-500 mb-1">Firebase Projekt-ID</label>
-                                <input type="text" placeholder="messdienerplan-b8c62" className="w-full border border-gray-300 rounded-lg px-4 py-2 text-sm focus:border-blue-500 mb-4 outline-none font-mono" value={vm.firebaseProjectId} onChange={e => vm.setFirebaseProjectId(e.target.value)} />
+                                <input 
+                                    type="text" 
+                                    readOnly={!unlockCloudConfig}
+                                    placeholder="messdienerplan-b8c62" 
+                                    className={`w-full border border-gray-300 rounded-lg px-4 py-2 text-sm mb-4 outline-none font-mono ${unlockCloudConfig ? 'focus:border-blue-500 bg-white' : 'bg-gray-50 text-gray-500 cursor-not-allowed'}`} 
+                                    value={vm.firebaseProjectId} 
+                                    onChange={e => vm.setFirebaseProjectId(e.target.value)} 
+                                />
                                 <label className="block text-sm text-gray-500 mb-1">Firebase Web-API-Key (für Authentifizierung)</label>
-                                <input type="password" placeholder="AIzaSy..." className="w-full border border-gray-300 rounded-lg px-4 py-2 text-sm focus:border-blue-500 mb-4 outline-none font-mono" value={vm.firebaseApiKey} onChange={e => vm.setFirebaseApiKey(e.target.value.trim())} />
+                                <input 
+                                    type="password" 
+                                    readOnly={!unlockCloudConfig}
+                                    placeholder="AIzaSy..." 
+                                    className={`w-full border border-gray-300 rounded-lg px-4 py-2 text-sm mb-4 outline-none font-mono ${unlockCloudConfig ? 'focus:border-blue-500 bg-white' : 'bg-gray-50 text-gray-500 cursor-not-allowed'}`} 
+                                    value={vm.firebaseApiKey} 
+                                    onChange={e => vm.setFirebaseApiKey(e.target.value.trim())} 
+                                />
                                 <label className="block text-sm text-gray-500 mb-1">Gemini API Key (nur für diese Sitzung im Arbeitsspeicher)</label>
                                 <input type="password" placeholder="AIzaSy..." className="w-full border border-gray-300 rounded-lg px-4 py-2 text-sm focus:border-blue-500 outline-none font-mono" value={vm.apiKey} onChange={e => vm.setApiKey(e.target.value.trim())} />
                             </SectionBox>
@@ -6823,14 +7231,30 @@ ${JSON.stringify(inputData)}`;
                                     Die Mitgliederliste wird niemals öffentlich an Browser ausgeliefert. Eltern-Formulare prüfen Namen stattdessen anonym per SHA-256-Hash. Optional kannst du hier ein kurzes <strong>Gemeinde-Codewort</strong> setzen, das automatisch in die WhatsApp-Links eingebaut wird.
                                 </p>
                                 <label className="block text-sm text-gray-500 mb-1">Optionales Gemeinde-Codewort (Hash-Schutz)</label>
-                                <input type="text" placeholder="z. B. Thalau2026 (leer lassen für Prüfung ohne Code)" className="w-full border border-gray-300 rounded-lg px-4 py-2 text-sm focus:border-blue-500 mb-4 outline-none font-mono" value={vm.gemeindeCode} onChange={e => vm.setGemeindeCode(e.target.value)} />
+                                <div className="flex flex-col sm:flex-row gap-2 mb-4">
+                                    <input 
+                                        type="text" 
+                                        placeholder="z. B. Thalau2026 (leer lassen für Prüfung ohne Code)" 
+                                        className="flex-1 border border-gray-300 rounded-lg px-4 py-2 text-sm focus:border-blue-500 outline-none font-mono" 
+                                        value={codeInput} 
+                                        onChange={e => setCodeInput(e.target.value)} 
+                                    />
+                                    <button 
+                                        type="button" 
+                                        onClick={handleSaveCodeword} 
+                                        disabled={savingCode || codeInput.trim() === (vm.gemeindeCode || "")}
+                                        className="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white font-bold px-4 py-2 rounded-lg text-xs md:text-sm transition shrink-0"
+                                    >
+                                        {savingCode ? "Speichere..." : "Codewort speichern"}
+                                    </button>
+                                </div>
                                 <div className="flex flex-wrap gap-3">
                                     <button type="button" onClick={copyAbwesenheitenLink} className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-4 py-2 rounded-lg text-xs md:text-sm transition shadow-sm">
                                         <i className="fa-solid fa-link mr-2"></i>Eltern-Link kopieren (mit Code)
                                     </button>
                                     <button type="button" onClick={handleManualHashSync} disabled={syncingHashes} className="bg-gray-100 hover:bg-gray-200 text-gray-800 font-bold px-4 py-2 rounded-lg text-xs md:text-sm transition">
                                         {syncingHashes ? <i className="fa-solid fa-circle-notch fa-spin mr-2"></i> : <i className="fa-solid fa-rotate mr-2"></i>}
-                                        Namens-Prüfindex aktualisieren
+                                        Prüfindex aktualisieren
                                     </button>
                                 </div>
                             </SectionBox>
@@ -6924,7 +7348,7 @@ ${JSON.stringify(inputData)}`;
                         </div>
                         <div className="grid grid-cols-2 gap-4 max-w-lg mx-auto w-full">
                             {tiles.map(t => (
-                                <div key={t.id} onClick={() => vm.setActiveTab(t.id)} className="ios-card p-6 flex flex-col items-center justify-center cursor-pointer active:scale-95 transition-transform relative">
+                                <div key={t.id} onClick={() => vm.navigateAdminTab(t.id)} className="ios-card p-6 flex flex-col items-center justify-center cursor-pointer active:scale-95 transition-transform relative">
                                     {t.badge > 0 && (
                                         <span className="absolute top-3 right-3 bg-red-500 text-white text-xs font-black px-2 py-0.5 rounded-full shadow-sm">{t.badge}</span>
                                     )}
