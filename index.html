@@ -111,7 +111,7 @@ Wir verarbeiten ausschließlich personenbezogene Daten, die für die interne Die
 
 Rechtsgrundlagen der Verarbeitung:
 - Einwilligung der betroffenen Person bzw. bei Minderjährigen unter 16 Jahren der Erziehungsberechtigten (Art. 6 Abs. 1 lit. a DSGVO i. V. m. Art. 8 Abs. 1 DSGVO). Da die Tätigkeit als Messdiener einen Rückschluss auf die religiöse Überzeugung zulassen kann, stützt sich die Verarbeitung zudem auf Ihre ausdrückliche Einwilligung nach Art. 9 Abs. 2 lit. a DSGVO.
-- Berechtigtes Interesse an einer geordneten, verlässlichen und fairen Organisation der ehrenamtlichen Messdienerarbeit (Art. 6 Abs. 1 lit. f DSGVO), soweit keine überwiegenden Schutzinteressen entgegenstehen.
+- Berechtigtes Interesse an einer geordneten, verlässlichen und fairen Organisation der ehrenamtlichen Messdienerarbeit (Art. 6 Abs. 1 lit. f DSGVO), soweit keine überwenden Schutzinteressen entgegenstehen.
 - Eine automatisierte Entscheidungsfindung einschließlich Profiling im Sinne von Art. 22 DSGVO findet nicht statt.
 
 4. Bereitstellung der Website (GitHub Pages)
@@ -301,6 +301,44 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
             "Klingeln", "Fahne (Grün)", "Fahne (Gelb)", "Fahne (Rot)",
             "Kinderfahne", "Laternen", "Normaler Dienst"
         ];
+
+        const isStrictSingleTask = (aufgabeName) => {
+            const norm = (aufgabeName || "").trim().toLowerCase();
+            return (
+                norm.includes("kreuz") ||
+                norm.includes("weihrauch") ||
+                norm.includes("schiffchen") ||
+                norm.includes("osterkerze") ||
+                norm.includes("klingel")
+            );
+        };
+
+        const getDefaultTaskCount = (aufgabeName) => {
+            const norm = (aufgabeName || "").trim().toLowerCase();
+            if (!norm) return 1;
+            if (isStrictSingleTask(norm)) return 1;
+            if (
+                norm.includes("gabenbereitung") ||
+                norm.includes("flambeau") ||
+                norm.includes("kollekte") ||
+                norm.includes("fahne") ||
+                norm.includes("laterne") ||
+                norm.includes("klapper") ||
+                norm.includes("osterbildchen") ||
+                norm.includes("wachsstecker") ||
+                norm.includes("kerzen") ||
+                norm.includes("normaler dienst")
+            ) {
+                return 2;
+            }
+            return 1;
+        };
+
+        const getTaskTargetCount = (gd, aufgabeName) => {
+            const custom = gd?.aufgabenAnzahl?.[aufgabeName];
+            if (typeof custom === 'number' && custom >= 1) return custom;
+            return getDefaultTaskCount(aufgabeName);
+        };
 
         const createFesttagVorlage = (typ) => {
             const jahr = new Date().getFullYear();
@@ -3834,10 +3872,34 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                 setNewAufgabeInputs(prev => ({ ...prev, [gdId]: "" }));
             };
 
+            const cycleAufgabeCount = (gdId, aufg) => {
+                updateDraft(prev => ({
+                    ...prev,
+                    gottesdienste: (prev.gottesdienste || []).map(gd => {
+                        if (gd.id !== gdId) return gd;
+                        const current = getTaskTargetCount(gd, aufg);
+                        const nextCount = current >= 4 ? 1 : current + 1;
+                        return {
+                            ...gd,
+                            aufgabenAnzahl: { ...(gd.aufgabenAnzahl || {}), [aufg]: nextCount }
+                        };
+                    })
+                }));
+            };
+
             const removeAufgabeFromGd = (gdId, aufg) => {
                 updateDraft(prev => ({
                     ...prev,
-                    gottesdienste: (prev.gottesdienste || []).map(gd => gd.id === gdId ? { ...gd, aufgaben: (gd.aufgaben || []).filter(a => a !== aufg) } : gd)
+                    gottesdienste: (prev.gottesdienste || []).map(gd => {
+                        if (gd.id !== gdId) return gd;
+                        const nextCounts = { ...(gd.aufgabenAnzahl || {}) };
+                        delete nextCounts[aufg];
+                        return {
+                            ...gd,
+                            aufgaben: (gd.aufgaben || []).filter(a => a !== aufg),
+                            aufgabenAnzahl: nextCounts
+                        };
+                    })
                 }));
             };
 
@@ -3851,6 +3913,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                 const counts = {};
                 const newPlan = {};
 
+                // 1. Engpass-Prinzip: Gottesdienste mit wenigsten "Ja"-Stimmen im Verhältnis zum Bedarf zuerst
                 const rankedGds = [...gds].sort((a, b) => {
                     const jaA = antworten.filter(r => r.eintraege?.[a.id]?.status === 'ja').length;
                     const jaB = antworten.filter(r => r.eintraege?.[b.id]?.status === 'ja').length;
@@ -3862,23 +3925,84 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                     const jaKand = antworten.filter(r => r.eintraege?.[gd.id]?.status === 'ja');
                     const evtlKand = antworten.filter(r => r.eintraege?.[gd.id]?.status === 'evtl');
 
+                    // 2. Fairness-Sortierung: Wer bisher die wenigsten Einsätze hat, kommt zuerst dran
                     const sortByFairness = (arr) => [...arr].sort((a, b) => {
                         const diff = (counts[a.name] || 0) - (counts[b.name] || 0);
                         if (diff !== 0) return diff;
                         return Math.random() - 0.5;
                     });
 
-                    const chosen = [];
+                    // 3. Verfügbare Messdiener auswählen ("Ja" vor "Wenn nötig", niemals "Nein")
+                    const selectedCands = [];
                     for (const cand of [...sortByFairness(jaKand), ...sortByFairness(evtlKand)]) {
-                        if (chosen.length >= need) break;
-                        if (chosen.some(c => c.name === cand.name)) continue;
-                        const wuensche = cand.eintraege?.[gd.id]?.aufgaben || [];
-                        const usedTasks = chosen.map(c => c.aufgabe).filter(Boolean);
-                        let assignedTask = wuensche.find(w => !usedTasks.includes(w)) || wuensche[0] || (gd.aufgaben || []).find(a => !usedTasks.includes(a)) || "";
-                        chosen.push({ name: cand.name, aufgabe: assignedTask });
+                        if (selectedCands.length >= need) break;
+                        if (selectedCands.some(c => c.name === cand.name)) continue;
+                        selectedCands.push(cand);
                         counts[cand.name] = (counts[cand.name] || 0) + 1;
                     }
-                    newPlan[gd.id] = chosen;
+
+                    // 4. Aufgaben inkl. Mehrfach-Aufgaben (z. B. Gabenbereitung, Flambeau, Kollekte = 2×) verteilen
+                    const verfuegbareAufgaben = gd.aufgaben || [];
+                    const taskCap = {};
+                    const taskUsed = {};
+                    verfuegbareAufgaben.forEach(a => {
+                        taskCap[a] = getTaskTargetCount(gd, a);
+                        taskUsed[a] = 0;
+                    });
+
+                    const assignments = new Map();
+
+                    // Runde 1: Persönliche Aufgabenwünsche erfüllen (Personen mit spezifischeren/weniger Wünschen zuerst)
+                    const candOrderForWishes = [...selectedCands].sort((a, b) => {
+                        const wA = (a.eintraege?.[gd.id]?.aufgaben || []).length;
+                        const wB = (b.eintraege?.[gd.id]?.aufgaben || []).length;
+                        if (wA === 0 && wB > 0) return 1;
+                        if (wB === 0 && wA > 0) return -1;
+                        return wA - wB;
+                    });
+
+                    candOrderForWishes.forEach(cand => {
+                        const wuensche = (cand.eintraege?.[gd.id]?.aufgaben || []).filter(w => verfuegbareAufgaben.includes(w));
+                        const passenderWunsch = wuensche.find(w => (taskUsed[w] || 0) < (taskCap[w] || 1));
+                        if (passenderWunsch) {
+                            assignments.set(cand.name, passenderWunsch);
+                            taskUsed[passenderWunsch] = (taskUsed[passenderWunsch] || 0) + 1;
+                        }
+                    });
+
+                    // Runde 2: Übrige eingeteilte Messdiener auf noch freie Aufgabenplätze (inkl. 2. Platz bei Mehrfach-Aufgaben) verteilen
+                    selectedCands.forEach(cand => {
+                        if (assignments.has(cand.name)) return;
+
+                        let chosenTask = "";
+                        if (verfuegbareAufgaben.length > 0) {
+                            // Aufgaben suchen, die ihre benötigte Personenanzahl noch nicht erreicht haben (meiste offene Plätze zuerst)
+                            const offeneAufgaben = verfuegbareAufgaben
+                                .filter(a => (taskUsed[a] || 0) < (taskCap[a] || 1))
+                                .sort((a, b) => ((taskCap[b] || 1) - (taskUsed[b] || 0)) - ((taskCap[a] || 1) - (taskUsed[a] || 0)));
+
+                            if (offeneAufgaben.length > 0) {
+                                chosenTask = offeneAufgaben[0];
+                            } else {
+                                // Falls Bedarf höher als die Summe aller Aufgabenplätze: bevorzugt Mehrfach-Aufgaben auffüllen, niemals Einzelaufgaben (Kreuz, Weihrauch, Schiffchen) doppeln
+                                const mehrfachKandidaten = verfuegbareAufgaben
+                                    .filter(a => !isStrictSingleTask(a))
+                                    .sort((a, b) => (taskUsed[a] || 0) - (taskUsed[b] || 0));
+                                const fallbackPool = mehrfachKandidaten.length > 0 ? mehrfachKandidaten : verfuegbareAufgaben;
+                                chosenTask = [...fallbackPool].sort((a, b) => (taskUsed[a] || 0) - (taskUsed[b] || 0))[0] || "";
+                            }
+                        }
+
+                        if (chosenTask) {
+                            taskUsed[chosenTask] = (taskUsed[chosenTask] || 0) + 1;
+                        }
+                        assignments.set(cand.name, chosenTask);
+                    });
+
+                    newPlan[gd.id] = selectedCands.map(cand => ({
+                        name: cand.name,
+                        aufgabe: assignments.get(cand.name) || ""
+                    }));
                 });
 
                 updateDraft(prev => ({ ...prev, plan: newPlan }));
@@ -3915,7 +4039,10 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                             datum: gd.datum,
                             uhrzeit: gd.uhrzeit,
                             bedarf: parseInt(gd.bedarf, 10) || 4,
-                            moeglicheAufgaben: gd.aufgaben || []
+                            moeglicheAufgaben: (gd.aufgaben || []).map(a => ({
+                                aufgabe: a,
+                                benoetigtePersonen: getTaskTargetCount(gd, a)
+                            }))
                         })),
                         rueckmeldungen: antworten.map(a => ({
                             personId: realToPseudo.get(a.name),
@@ -3928,7 +4055,7 @@ STRENGE REGELN:
 1. Teile NIEMALS eine personId ein, die für einen Gottesdienst "nein" angegeben oder nicht geantwortet hat.
 2. Bevorzuge Personen mit Status "ja" stark vor "evtl" (nutze "evtl" nur, wenn sonst der Bedarf nicht gedeckt wird).
 3. FAIRNESS IST DAS WICHTIGSTE ZIEL: Möglichst ALLE personIds, die irgendwo "ja" gesagt haben, sollen mindestens einmal drankommen. Verteile die Gesamtzahl der Einsätze pro personId möglichst gleichmäßig.
-4. Berücksichtige Wunsch-Aufgaben der Teilnehmer.
+4. Berücksichtige Wunsch-Aufgaben der Teilnehmer sowie "benoetigtePersonen" pro Aufgabe: Einzelaufgaben (benoetigtePersonen: 1, z. B. Kreuz, Weihrauchfass, Schiffchen) dürfen maximal 1x vergeben werden; Mehrfach-Aufgaben (benoetigtePersonen: 2 oder mehr, z. B. Gabenbereitung, Flambeau, Kollekte) sollen entsprechend von mehreren Personen ausgeübt werden.
 5. Gib für jeden Gottesdienst exakt die gottesdienstId und eine Liste "einteilung" mit { "personId": "...", "aufgabe": "..." } zurück.
 
 DATEN:
@@ -4452,7 +4579,7 @@ ${JSON.stringify(inputData)}`;
 
                                                             <div className="bg-gray-50 rounded-xl p-3.5 border border-gray-100">
                                                                 <div className="flex items-center justify-between mb-2">
-                                                                    <label className="text-[11px] font-bold text-gray-500 uppercase">Wählbare Aufgaben für diesen Gottesdienst</label>
+                                                                    <label className="text-[11px] font-bold text-gray-500 uppercase">Wählbare Aufgaben (Zahl = Personenanzahl im Plan)</label>
                                                                     <button
                                                                         type="button"
                                                                         onClick={() => setExpandedQuickTasks(prev => ({ ...prev, [gd.id]: !prev[gd.id] }))}
@@ -4462,12 +4589,23 @@ ${JSON.stringify(inputData)}`;
                                                                     </button>
                                                                 </div>
                                                                 <div className="flex flex-wrap gap-1.5 mb-3">
-                                                                    {(gd.aufgaben || []).map(aufg => (
-                                                                        <span key={aufg} className="inline-flex items-center bg-white border border-indigo-200 text-indigo-800 text-xs font-bold px-2.5 py-1 rounded-lg">
-                                                                            {aufg}
-                                                                            <button type="button" onClick={() => removeAufgabeFromGd(gd.id, aufg)} className="ml-2 text-red-400 hover:text-red-600"><i className="fa-solid fa-xmark"></i></button>
-                                                                        </span>
-                                                                    ))}
+                                                                    {(gd.aufgaben || []).map(aufg => {
+                                                                        const targetCount = getTaskTargetCount(gd, aufg);
+                                                                        return (
+                                                                            <span key={aufg} className="inline-flex items-center bg-white border border-indigo-200 text-indigo-800 text-xs font-bold px-2.5 py-1 rounded-lg">
+                                                                                <span>{aufg}</span>
+                                                                                <button
+                                                                                    type="button"
+                                                                                    onClick={() => cycleAufgabeCount(gd.id, aufg)}
+                                                                                    title="Klicken, um benötigte Personenanzahl für diese Aufgabe zu ändern (1× bis 4×)"
+                                                                                    className={`ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-black transition ${targetCount > 1 ? 'bg-indigo-600 text-white' : 'bg-indigo-50 text-indigo-600 hover:bg-indigo-100'}`}
+                                                                                >
+                                                                                    {targetCount}×
+                                                                                </button>
+                                                                                <button type="button" onClick={() => removeAufgabeFromGd(gd.id, aufg)} className="ml-2 text-red-400 hover:text-red-600"><i className="fa-solid fa-xmark"></i></button>
+                                                                            </span>
+                                                                        );
+                                                                    })}
                                                                     {(gd.aufgaben || []).length === 0 && <span className="text-xs text-gray-400 italic">Keine speziellen Aufgaben hinterlegt.</span>}
                                                                 </div>
                                                                 <div className="flex space-x-2">
