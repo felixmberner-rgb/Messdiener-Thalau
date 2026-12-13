@@ -1695,11 +1695,37 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                 }
             };
 
-            const saveLiveFesttagsVote = async (umfrageId, nameHash, eintraegeObj) => {
+            // Reine Existenzprüfung über festtags_live_votes (ohne Inhalte zu lesen oder weiterzugeben)
+            const checkHasFesttagsVote = async (umfrageId, nameHash) => {
                 if (!umfrageId || !nameHash) return false;
                 try {
                     const voteId = `${umfrageId}_${nameHash}`;
-                    const scores = buildVoteScoresFromEintraege(eintraegeObj);
+                    const res = await fetch(getCollectionUrl('festtags_live_votes', voteId), { cache: 'no-store' });
+                    return res.ok;
+                } catch (e) {
+                    return false;
+                }
+            };
+
+            const saveLiveFesttagsVote = async (umfrageId, nameHash, eintraegeObj, mergeExisting = false) => {
+                if (!umfrageId || !nameHash) return false;
+                try {
+                    const voteId = `${umfrageId}_${nameHash}`;
+                    let existingScores = {};
+                    if (mergeExisting) {
+                        try {
+                            const prevRes = await fetch(getCollectionUrl('festtags_live_votes', voteId), { cache: 'no-store' });
+                            if (prevRes.ok) {
+                                const prevData = await prevRes.json();
+                                const parsedScores = JSON.parse(prevData.fields?.scoresJson?.stringValue || "{}");
+                                if (parsedScores && typeof parsedScores === 'object' && !Array.isArray(parsedScores)) {
+                                    existingScores = parsedScores;
+                                }
+                            }
+                        } catch (e) {}
+                    }
+                    const newScores = buildVoteScoresFromEintraege(eintraegeObj);
+                    const scores = mergeExisting ? { ...existingScores, ...newScores } : newScores;
                     const res = await fetch(getCollectionUrl('festtags_live_votes', voteId), {
                         method: 'PATCH',
                         headers: { 'Content-Type': 'application/json' },
@@ -2171,7 +2197,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                 fetchRawDocFields, patchDocField, deleteDocField, createCollectionDoc, listCollectionDocs, deleteCollectionDoc,
                 checkMiniNameVerification, checkConsentStatus, saveConsentStatus, syncConsentStatusHashes,
                 syncValidMinisHashes, syncFesttagsPublicDoc, deleteFesttagsPublicDoc, fetchPublicFesttagsUmfrage,
-                fetchLiveFesttagsVotes, saveLiveFesttagsVote,
+                fetchLiveFesttagsVotes, checkHasFesttagsVote, saveLiveFesttagsVote,
                 fetchFesttagsUmfragen, fetchFesttagsAntworten, refreshInboxes, syncStatistikToFirebase,
                 parseDateStr, normalizeTime, showConfirm, showToast, keyModalOpen, setKeyModalOpen
             };
@@ -2607,6 +2633,10 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
             const [nameErrorState, setNameErrorState] = useState(null);
             const [checkingName, setCheckingName] = useState(false);
             const [eintraege, setEintraege] = useState({});
+            const [hasPreviousResponse, setHasPreviousResponse] = useState(false);
+            const [isPartialEdit, setIsPartialEdit] = useState(false);
+            const [selectedGdIds, setSelectedGdIds] = useState([]);
+            const [showEditChecklist, setShowEditChecklist] = useState(false);
             const [consentModalOpen, setConsentModalOpen] = useState(() => Boolean(vm.pendingPortalResume?.portal === 'festtage' && vm.pendingPortalResume?.nameVerifiziert));
             const [consentInfo, setConsentInfo] = useState(null);
             const [savingConsent, setSavingConsent] = useState(false);
@@ -2648,10 +2678,10 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
             }, [vm.activeUmfrageId]);
 
             useEffect(() => {
-                if (umfrage?.id && step >= 1) {
+                if (umfrage?.id && (step >= 1 || showEditChecklist)) {
                     refreshLiveVotes(umfrage.id);
                 }
-            }, [step, umfrage?.id]);
+            }, [step, showEditChecklist, umfrage?.id]);
 
             const exitPortal = () => {
                 try {
@@ -2667,14 +2697,35 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
             };
 
             const proceedAfterNameVerified = async (cleanName, hash) => {
+                const isDifferentPerson = Boolean(nameHash && nameHash !== hash);
                 setNameVerifiziert(true);
                 setNameHash(hash);
                 setNameErrorState(null);
+                if (isDifferentPerson) {
+                    setEintraege({});
+                    setSelectedGdIds([]);
+                }
 
-                const existingConsent = await vm.checkConsentStatus(hash);
+                const [existingConsent, alreadyResponded] = await Promise.all([
+                    vm.checkConsentStatus(hash),
+                    vm.checkHasFesttagsVote(umfrage?.id, hash)
+                ]);
+                setHasPreviousResponse(alreadyResponded);
+
                 if (existingConsent && existingConsent.consentAt) {
                     setConsentInfo(existingConsent);
-                    setStep(1);
+                    if (alreadyResponded) {
+                        setIsPartialEdit(true);
+                        setSelectedGdIds([]);
+                        setEintraege({});
+                        setShowEditChecklist(true);
+                        setStep(0);
+                    } else {
+                        setIsPartialEdit(false);
+                        setSelectedGdIds([]);
+                        setShowEditChecklist(false);
+                        setStep(1);
+                    }
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                 } else {
                     setConsentInfo(null);
@@ -2742,14 +2793,42 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                         return;
                     }
 
+                    const alreadyResponded = await vm.checkHasFesttagsVote(umfrage?.id, nameHash);
+                    setHasPreviousResponse(alreadyResponded);
                     setConsentInfo(record);
                     setConsentModalOpen(false);
                     vm.setPendingPortalResume(null);
-                    setStep(1);
+                    if (alreadyResponded) {
+                        setIsPartialEdit(true);
+                        setSelectedGdIds([]);
+                        setEintraege({});
+                        setShowEditChecklist(true);
+                        setStep(0);
+                    } else {
+                        setIsPartialEdit(false);
+                        setSelectedGdIds([]);
+                        setShowEditChecklist(false);
+                        setStep(1);
+                    }
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                 } finally {
                     setSavingConsent(false);
                 }
+            };
+
+            const toggleSelectGdForEdit = (gdId) => {
+                setSelectedGdIds(prev => {
+                    const exists = prev.includes(gdId);
+                    if (exists) {
+                        setEintraege(oldEintraege => {
+                            const copy = { ...oldEintraege };
+                            delete copy[gdId];
+                            return copy;
+                        });
+                        return prev.filter(id => id !== gdId);
+                    }
+                    return [...prev, gdId];
+                });
             };
 
             const setGdStatus = (gdId, status) => {
@@ -2783,6 +2862,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                 if (isSaving || !umfrage) return;
                 if (!nameVerifiziert || !nameHash) {
                     vm.showToast("Bitte zuerst einen gültigen Messdiener-Namen bestätigen.", "error");
+                    setShowEditChecklist(false);
                     setStep(0);
                     return;
                 }
@@ -2794,12 +2874,16 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                 try {
                     const cleanName = name.trim();
                     const nowIso = new Date().toISOString();
+                    const payloadEintraege = isPartialEdit
+                        ? Object.fromEntries(Object.entries(eintraege).filter(([gdId]) => selectedGdIds.includes(gdId)))
+                        : eintraege;
+
                     const res = await vm.createCollectionDoc('festtags_eingang', {
                         umfrageId: { stringValue: umfrage.id },
                         nameRaw: { stringValue: cleanName.slice(0, 100) },
                         nameHash: { stringValue: nameHash },
                         nameVerifiziert: { booleanValue: true },
-                        eintraegeJson: { stringValue: JSON.stringify(eintraege) },
+                        eintraegeJson: { stringValue: JSON.stringify(payloadEintraege) },
                         kommentar: { stringValue: "" },
                         consentRole: { stringValue: consentInfo.consentRole || "parent" },
                         consentScope: { stringValue: consentInfo.consentScope || "permanent_all" },
@@ -2809,15 +2893,22 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                     });
                     if (!res.ok) throw new Error(res.error || "Speichern fehlgeschlagen");
 
-                    await vm.saveLiveFesttagsVote(umfrage.id, nameHash, eintraege);
+                    await vm.saveLiveFesttagsVote(umfrage.id, nameHash, payloadEintraege, isPartialEdit);
                     const voteId = `${umfrage.id}_${nameHash}`;
-                    const ownScores = buildVoteScoresFromEintraege(eintraege);
+                    const ownScores = buildVoteScoresFromEintraege(payloadEintraege);
                     setLiveVotes(prev => {
+                        const existingVote = Array.isArray(prev) ? prev.find(v => v._docId === voteId) : null;
+                        const mergedScores = (isPartialEdit && existingVote?.scores)
+                            ? { ...existingVote.scores, ...ownScores }
+                            : ownScores;
                         const list = Array.isArray(prev) ? prev.filter(v => v._docId !== voteId) : [];
-                        return [...list, { _docId: voteId, umfrageId: umfrage.id, scores: ownScores }];
+                        return [...list, { _docId: voteId, umfrageId: umfrage.id, scores: mergedScores }];
                     });
 
-                    setStep((umfrage.gottesdienste || []).length + 2);
+                    const activeCount = isPartialEdit
+                        ? (umfrage.gottesdienste || []).filter(gd => selectedGdIds.includes(gd.id)).length
+                        : (umfrage.gottesdienste || []).length;
+                    setStep(activeCount + 2);
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                 } catch (e) {
                     vm.showToast(`Fehler beim Senden (${e.message}). Bitte versuche es erneut.`, "error");
@@ -2879,7 +2970,10 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                 );
             }
 
-            const gottesdienste = umfrage.gottesdienste || [];
+            const allGottesdienste = umfrage.gottesdienste || [];
+            const gottesdienste = isPartialEdit
+                ? allGottesdienste.filter(gd => selectedGdIds.includes(gd.id))
+                : allGottesdienste;
             const totalGd = gottesdienste.length;
             const summaryStep = totalGd + 1;
             const doneStep = totalGd + 2;
@@ -2893,10 +2987,12 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                             </div>
                             <h1 className="text-3xl font-black text-gray-900 mb-2">Vielen Dank, {name}!</h1>
                             <p className="text-gray-600 mb-6 leading-relaxed">
-                                Deine Angaben für <strong>{umfrage.titel}</strong> wurden sicher an die Messdienerleitung übermittelt. Sobald alle Rückmeldungen da sind, erstellen wir daraus einen fairen Plan für alle.
+                                {isPartialEdit
+                                    ? <>Deine Änderungen für <strong>{umfrage.titel}</strong> wurden sicher an die Messdienerleitung übermittelt. Alle übrigen Angaben bleiben unverändert.</>
+                                    : <>Deine Angaben für <strong>{umfrage.titel}</strong> wurden sicher an die Messdienerleitung übermittelt. Sobald alle Rückmeldungen da sind, erstellen wir daraus einen fairen Plan für alle.</>}
                             </p>
                             <div className="space-y-3">
-                                <button onClick={() => { setStep(0); setName(""); setNameVerifiziert(false); setNameHash(""); setNameErrorState(null); setConsentInfo(null); setEintraege({}); }} className="w-full bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold py-3 rounded-xl transition">
+                                <button onClick={() => { setStep(0); setShowEditChecklist(false); setHasPreviousResponse(false); setIsPartialEdit(false); setSelectedGdIds([]); setName(""); setNameVerifiziert(false); setNameHash(""); setNameErrorState(null); setConsentInfo(null); setEintraege({}); }} className="w-full bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold py-3 rounded-xl transition">
                                     Für ein weiteres Kind / Geschwisterkind eintragen
                                 </button>
                                 <button onClick={exitPortal} className="text-gray-400 hover:text-gray-600 text-sm font-medium pt-2 block w-full">
@@ -2949,8 +3045,17 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                                         )}
                                     </div>
                                     <h1 className="text-2xl md:text-3xl font-black text-gray-900 mb-2">{umfrage.titel}</h1>
-                                    {step === 0 && umfrage.beschreibung && (
+                                    {step === 0 && !showEditChecklist && umfrage.beschreibung && (
                                         <p className="text-gray-600 text-sm md:text-base leading-relaxed whitespace-pre-wrap">{umfrage.beschreibung}</p>
+                                    )}
+                                    {step === 0 && showEditChecklist && (
+                                        <div className="mt-2 flex items-center justify-between text-xs font-bold text-indigo-600">
+                                            <span>Änderungsmodus</span>
+                                            <span className="flex items-center">
+                                                {name}
+                                                {nameVerifiziert && <i className="fa-solid fa-circle-check text-emerald-500 ml-1.5" title="Name bestätigt"></i>}
+                                            </span>
+                                        </div>
                                     )}
                                     {step > 0 && (
                                         <div className="mt-3">
@@ -2969,7 +3074,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                                 </div>
                             </div>
 
-                            {step === 0 && (
+                            {step === 0 && !showEditChecklist && (
                                 <div className="space-y-5">
                                     {umfrage.hinweisText && umfrage.hinweisText.trim() !== "" && (
                                         <div className="bg-indigo-50 border border-indigo-200 rounded-2xl p-4 text-indigo-900 text-sm flex items-start space-x-3">
@@ -3021,6 +3126,77 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                                         <button onClick={handleNameWeiter} disabled={!name.trim() || checkingName} className="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-bold px-8 py-3.5 rounded-xl transition shadow-md flex items-center">
                                             {checkingName ? <i className="fa-solid fa-circle-notch fa-spin mr-2"></i> : null}
                                             Weiter <i className="fa-solid fa-arrow-right ml-2"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+
+                            {step === 0 && showEditChecklist && (
+                                <div className="space-y-5">
+                                    <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 text-emerald-950 text-sm flex items-start space-x-3">
+                                        <i className="fa-solid fa-circle-check text-emerald-600 mt-0.5 text-lg"></i>
+                                        <div>
+                                            <strong>Du hast bereits geantwortet!</strong> Für <strong>{name}</strong> liegt schon eine Rückmeldung vor. Aus Datenschutzgründen werden deine bisherigen Angaben hier nicht angezeigt. Wähle einfach die Gottesdienste aus, die du ändern möchtest – alle übrigen bleiben unverändert.
+                                        </div>
+                                    </div>
+
+                                    <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 md:p-8">
+                                        <h2 className="text-lg md:text-xl font-black text-gray-900 mb-1">Welche Gottesdienste möchtest du ändern?</h2>
+                                        <p className="text-xs text-gray-500 mb-5">Tippe einen oder mehrere Gottesdienste an, um sie anschließend zu bearbeiten.</p>
+
+                                        <div className="space-y-3">
+                                            {allGottesdienste.map(gd => {
+                                                const isSelected = selectedGdIds.includes(gd.id);
+                                                return (
+                                                    <button
+                                                        key={gd.id}
+                                                        type="button"
+                                                        onClick={() => toggleSelectGdForEdit(gd.id)}
+                                                        className={`w-full p-4 rounded-2xl border-2 text-left transition flex items-center space-x-4 ${isSelected ? 'border-indigo-600 bg-indigo-50/70 shadow-sm' : 'border-gray-200 hover:border-indigo-300 bg-white'}`}
+                                                    >
+                                                        <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 text-base transition-colors ${isSelected ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-400'}`}>
+                                                            <i className={`fa-solid ${isSelected ? 'fa-check' : 'fa-plus'}`}></i>
+                                                        </div>
+                                                        <div className="flex-1 min-w-0">
+                                                            <div className="text-xs font-bold text-indigo-600">
+                                                                {gd.wochentag}{gd.datum ? `, ${gd.datum}` : ""} {gd.uhrzeit ? `• ${gd.uhrzeit} Uhr` : ""}
+                                                            </div>
+                                                            <div className="font-bold text-gray-900 text-base truncate">{gd.anlass}</div>
+                                                            {gd.hinweis && (
+                                                                <div className="text-xs text-gray-500 truncate mt-0.5">{gd.hinweis}</div>
+                                                            )}
+                                                        </div>
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
+
+                                    <div className="flex justify-between items-center pt-2">
+                                        <button
+                                            type="button"
+                                            onClick={() => { setShowEditChecklist(false); setStep(0); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+                                            className="bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 font-bold px-5 py-3 rounded-xl transition"
+                                        >
+                                            <i className="fa-solid fa-arrow-left mr-2"></i>Zurück
+                                        </button>
+                                        <button
+                                            type="button"
+                                            disabled={selectedGdIds.length === 0}
+                                            onClick={() => { setIsPartialEdit(true); setShowEditChecklist(false); setStep(1); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+                                            className="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white font-bold px-7 py-3 rounded-xl shadow-md transition flex items-center"
+                                        >
+                                            Ausgewählte ändern ({selectedGdIds.length}) <i className="fa-solid fa-arrow-right ml-2"></i>
+                                        </button>
+                                    </div>
+
+                                    <div className="text-center pt-2">
+                                        <button
+                                            type="button"
+                                            onClick={() => { setIsPartialEdit(false); setSelectedGdIds([]); setEintraege({}); setShowEditChecklist(false); setStep(1); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+                                            className="text-xs font-bold text-gray-500 hover:text-indigo-600 underline transition"
+                                        >
+                                            Oder alle Gottesdienste komplett neu ausfüllen
                                         </button>
                                     </div>
                                 </div>
@@ -3130,7 +3306,15 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
 
                                     <div className="flex justify-between items-center pt-2">
                                         <button
-                                            onClick={() => { setStep(step - 1); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+                                            onClick={() => {
+                                                if (step === 1 && hasPreviousResponse) {
+                                                    setStep(0);
+                                                    setShowEditChecklist(true);
+                                                } else {
+                                                    setStep(step - 1);
+                                                }
+                                                window.scrollTo({ top: 0, behavior: 'smooth' });
+                                            }}
                                             className="bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 font-bold px-5 py-3 rounded-xl transition"
                                         >
                                             <i className="fa-solid fa-arrow-left mr-2"></i>Zurück
@@ -3149,8 +3333,21 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                             {step === summaryStep && (
                                 <div className="space-y-5">
                                     <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 md:p-8">
-                                        <h2 className="text-xl font-black text-gray-900 mb-1">Deine Übersicht</h2>
-                                        <p className="text-xs text-gray-500 mb-5">Bitte prüfe kurz deine Angaben und tippe unten auf „Antwort absenden“.</p>
+                                        <h2 className="text-xl font-black text-gray-900 mb-1">
+                                            {isPartialEdit ? "Deine geänderten Angaben" : "Deine Übersicht"}
+                                        </h2>
+                                        <p className="text-xs text-gray-500 mb-5">
+                                            {isPartialEdit
+                                                ? `Bitte prüfe kurz deine Änderungen und tippe unten auf „Änderungen absenden“.`
+                                                : `Bitte prüfe kurz deine Angaben und tippe unten auf „Antwort absenden“.`}
+                                        </p>
+
+                                        {isPartialEdit && allGottesdienste.length > gottesdienste.length && (
+                                            <div className="mb-4 p-3 rounded-xl bg-indigo-50 border border-indigo-100 text-xs text-indigo-800 flex items-center space-x-2">
+                                                <i className="fa-solid fa-circle-info text-indigo-600 shrink-0"></i>
+                                                <span>Alle übrigen {allGottesdienste.length - gottesdienste.length} Gottesdienst(e) bleiben unverändert.</span>
+                                            </div>
+                                        )}
 
                                         <div className="space-y-3">
                                             {gottesdienste.map((gd, idx) => {
@@ -3185,7 +3382,7 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                                         </button>
                                         <button onClick={handleSaveFinal} disabled={isSaving} className="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white font-bold px-8 py-3.5 rounded-xl shadow-md transition flex items-center">
                                             {isSaving ? <i className="fa-solid fa-circle-notch fa-spin mr-2"></i> : <i className="fa-solid fa-paper-plane mr-2"></i>}
-                                            {isSaving ? "Sende..." : "Antwort absenden"}
+                                            {isSaving ? "Sende..." : isPartialEdit ? "Änderungen absenden" : "Antwort absenden"}
                                         </button>
                                     </div>
                                 </div>
@@ -3203,6 +3400,10 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                         onCancel={() => {
                             setConsentModalOpen(false);
                             vm.setPendingPortalResume(null);
+                            setShowEditChecklist(false);
+                            setHasPreviousResponse(false);
+                            setIsPartialEdit(false);
+                            setSelectedGdIds([]);
                             setStep(0);
                         }}
                     />
@@ -3975,13 +4176,39 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                     const token = await vm.ensureValidToken('admin');
                     if (!token) return;
                     const fieldKey = toSafeFieldKey('r', `${draft.id}__${cleanOfficial}`);
+
+                    const existingAntworten = await vm.fetchFesttagsAntworten(draft.id, token);
+                    const existing = existingAntworten.find(a =>
+                        a._fieldKey === fieldKey ||
+                        (a.umfrageId === draft.id && normalizeMiniName(a.name) === normalizeMiniName(cleanOfficial))
+                    );
+
+                    let mergedEintraege = { ...(item.eintraege || {}) };
+                    let mergedKommentar = item.kommentar || "";
+                    let mergedConsentAt = item.consentAt || "";
+                    let mergedAktualisiertAm = item.createdAt || new Date().toISOString();
+
+                    if (existing) {
+                        const existingTime = new Date(existing.aktualisiertAm || 0).getTime();
+                        const itemTime = new Date(item.createdAt || 0).getTime();
+                        if (itemTime >= existingTime) {
+                            mergedEintraege = { ...(existing.eintraege || {}), ...(item.eintraege || {}) };
+                            mergedAktualisiertAm = item.createdAt || new Date().toISOString();
+                        } else {
+                            mergedEintraege = { ...(item.eintraege || {}), ...(existing.eintraege || {}) };
+                            mergedAktualisiertAm = existing.aktualisiertAm;
+                        }
+                        mergedKommentar = (item.kommentar || "").trim() ? item.kommentar : (existing.kommentar || "");
+                        mergedConsentAt = item.consentAt || existing.consentAt || "";
+                    }
+
                     const payload = {
                         umfrageId: draft.id,
                         name: cleanOfficial,
-                        eintraege: item.eintraege || {},
-                        kommentar: item.kommentar || "",
-                        consentAt: item.consentAt || "",
-                        aktualisiertAm: item.createdAt || new Date().toISOString()
+                        eintraege: mergedEintraege,
+                        kommentar: mergedKommentar,
+                        consentAt: mergedConsentAt,
+                        aktualisiertAm: mergedAktualisiertAm
                     };
                     const ok = await vm.patchDocField('festtagsAntworten', fieldKey, payload, token);
                     if (!ok) throw new Error("Übernahme fehlgeschlagen");
@@ -4943,14 +5170,24 @@ ${JSON.stringify(inputData)}`;
 
                                         {subTab === 'auswertung' && (() => {
                                             const combinedMap = new Map();
-                                            antworten.forEach(a => combinedMap.set(normalizeMiniName(a.name), a));
-                                            currentUmfrageInbox.forEach(item => {
-                                                const resolved = resolveOfficialName(item.nameRaw);
-                                                combinedMap.set(normalizeMiniName(resolved), {
-                                                    name: resolved,
-                                                    eintraege: item.eintraege || {}
+                                            antworten.forEach(a => combinedMap.set(normalizeMiniName(a.name), {
+                                                ...a,
+                                                eintraege: { ...(a.eintraege || {}) }
+                                            }));
+                                            [...currentUmfrageInbox]
+                                                .sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0))
+                                                .forEach(item => {
+                                                    const resolved = resolveOfficialName(item.nameRaw);
+                                                    const normKey = normalizeMiniName(resolved);
+                                                    const prev = combinedMap.get(normKey);
+                                                    combinedMap.set(normKey, {
+                                                        name: resolved,
+                                                        eintraege: {
+                                                            ...(prev?.eintraege || {}),
+                                                            ...(item.eintraege || {})
+                                                        }
+                                                    });
                                                 });
-                                            });
                                             const combinedAntworten = Array.from(combinedMap.values());
 
                                             return (
@@ -4984,6 +5221,9 @@ ${JSON.stringify(inputData)}`;
                                                                 const selectedTarget = manualInboxAssign[item._docId] !== undefined
                                                                     ? manualInboxAssign[item._docId]
                                                                     : (isExact ? resolved : (suggestions[0] || item.nameRaw));
+                                                                const totalSurveyGds = (draft.gottesdienste || []).length;
+                                                                const editedCount = Object.keys(item.eintraege || {}).length;
+                                                                const isPartialItem = totalSurveyGds > 0 && editedCount > 0 && editedCount < totalSurveyGds;
 
                                                                 return (
                                                                     <div key={item._docId} className={`bg-white p-4 rounded-xl border ${isExact ? 'border-emerald-200' : 'border-amber-300'} flex flex-col md:flex-row md:items-center justify-between gap-3`}>
@@ -4994,6 +5234,11 @@ ${JSON.stringify(inputData)}`;
                                                                                     <span className="text-[11px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-bold">Name verifiziert</span>
                                                                                 ) : (
                                                                                     <span className="text-[11px] bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full font-bold">Schreibweise prüfen</span>
+                                                                                )}
+                                                                                {isPartialItem && (
+                                                                                    <span className="text-[11px] bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded-full font-bold">
+                                                                                        Änderung ({editedCount}/{totalSurveyGds})
+                                                                                    </span>
                                                                                 )}
                                                                                 {item.consentAt && (
                                                                                     <span className="text-[10px] text-gray-400">Einwilligung: {new Date(item.consentAt).toLocaleDateString('de-DE')}</span>
@@ -5039,7 +5284,15 @@ ${JSON.stringify(inputData)}`;
                                                                                 onClick={() => vm.showConfirm("Eingang verwerfen?", `Briefkasten-Eintrag von „${item.nameRaw}“ löschen?`, async () => {
                                                                                     const token = await vm.ensureValidToken('admin');
                                                                                     await vm.deleteCollectionDoc('festtags_eingang', item._docId, token);
-                                                                                    if (item.nameHash) {
+                                                                                    const resolvedTarget = normalizeMiniName(resolveOfficialName(item.nameRaw));
+                                                                                    const existingAccepted = antworten.find(a => normalizeMiniName(a.name) === resolvedTarget);
+                                                                                    const hasOtherInboxEntry = currentUmfrageInbox.some(x => x._docId !== item._docId && (
+                                                                                        (item.nameHash && x.nameHash === item.nameHash) ||
+                                                                                        normalizeMiniName(resolveOfficialName(x.nameRaw)) === resolvedTarget
+                                                                                    ));
+                                                                                    if (existingAccepted) {
+                                                                                        await vm.syncFesttagsPublicDoc(draft, antworten, token);
+                                                                                    } else if (!hasOtherInboxEntry && item.nameHash) {
                                                                                         await vm.deleteCollectionDoc('festtags_live_votes', `${draft.id}_${item.nameHash}`, token);
                                                                                     }
                                                                                     await vm.refreshInboxes(token);
