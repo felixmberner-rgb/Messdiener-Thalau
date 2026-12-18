@@ -4001,9 +4001,10 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
             const [expandedQuickTasks, setExpandedQuickTasks] = useState({});
             const [filterGdId, setFilterGdId] = useState('alle');
             const [showNonResponders, setShowNonResponders] = useState(false);
-            const [kiBusy, setKiBusy] = useState(false);
-            const [addMiniModalGd, setAddMiniModalGd] = useState(null);
-            const [customMiniName, setCustomMiniName] = useState("");
+            const [taskManualInputs, setTaskManualInputs] = useState({});
+            const [openManualKey, setOpenManualKey] = useState(null);
+            const [showOtherAvailableGd, setShowOtherAvailableGd] = useState({});
+            const [showFehlendeBox, setShowFehlendeBox] = useState(true);
             const [pdfMitAufgaben, setPdfMitAufgaben] = useState(true);
             const [pdfAbbreviateNames, setPdfAbbreviateNames] = useState(false);
             const [vormerkSaving, setVormerkSaving] = useState(false);
@@ -4469,158 +4470,6 @@ Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über di
                 }
             };
 
-            const generatePlanWithKI = async () => {
-                if (!draft) return;
-                const deadlineAbgelaufen = isDeadlinePassed(draft.deadline);
-                if (antworten.length === 0 && (!deadlineAbgelaufen || vm.alleMinis.length === 0)) {
-                    vm.showToast("Noch keine Rückmeldungen vorhanden!", "error");
-                    return;
-                }
-                if (!vm.apiKey) {
-                    vm.showToast("Kein Gemini API-Key hinterlegt – nutze lokalen Fairness-Algorithmus.", "info");
-                    generateFairPlanLocal();
-                    return;
-                }
-
-                setKiBusy(true);
-                try {
-                    const realToPseudo = new Map();
-                    const pseudoToReal = new Map();
-                    const pseudoIsReserve = new Set();
-                    const answeredNormSet = new Set(antworten.map(a => normalizeMiniName(a.name)));
-
-                    const allCandidates = [...antworten.map(a => ({
-                        name: a.name,
-                        verfuegbarkeit: a.eintraege || {},
-                        isReserve: false
-                    }))];
-
-                    if (deadlineAbgelaufen) {
-                        vm.alleMinis.forEach(m => {
-                            if (!answeredNormSet.has(normalizeMiniName(m))) {
-                                const verfuegbarkeit = {};
-                                (draft.gottesdienste || []).forEach(gd => {
-                                    const parsedD = vm.parseDateStr(gd.datum);
-                                    let absent = false;
-                                    if (parsedD) {
-                                        const regAbw = (vm.regelmaessigeAbwesenheiten || []).find(ra => normalizeMiniName(ra.name) === normalizeMiniName(m));
-                                        if (regAbw && (regAbw.wochentage || []).includes(parsedD.getDay() === 0 ? 1 : parsedD.getDay() + 1)) absent = true;
-                                        const urlaub = (vm.abwesenheiten || []).find(ab => {
-                                            if (normalizeMiniName(ab.name) !== normalizeMiniName(m)) return false;
-                                            const s = new Date(ab.start);
-                                            const e = new Date(ab.end || ab.start);
-                                            s.setHours(0, 0, 0, 0);
-                                            e.setHours(23, 59, 59, 999);
-                                            return parsedD >= s && parsedD <= e;
-                                        });
-                                        if (urlaub) absent = true;
-                                    }
-                                    verfuegbarkeit[gd.id] = { status: absent ? 'nein' : 'reserve_ohne_antwort', aufgaben: [] };
-                                });
-                                allCandidates.push({ name: m, verfuegbarkeit, isReserve: true });
-                            }
-                        });
-                    }
-
-                    allCandidates.forEach((cand, idx) => {
-                        const code = `Person_${String(idx + 1).padStart(2, '0')}`;
-                        realToPseudo.set(cand.name, code);
-                        pseudoToReal.set(code, cand.name);
-                        if (cand.isReserve) pseudoIsReserve.add(code);
-                    });
-
-                    const inputData = {
-                        umfrage: draft.titel,
-                        gottesdienste: (draft.gottesdienste || []).map(gd => ({
-                            id: gd.id,
-                            anlass: gd.anlass,
-                            datum: gd.datum,
-                            uhrzeit: gd.uhrzeit,
-                            bedarf: parseInt(gd.bedarf, 10) || 4,
-                            moeglicheAufgaben: (gd.aufgaben || []).map(a => ({
-                                aufgabe: a,
-                                benoetigtePersonen: getTaskTargetCount(gd, a)
-                            }))
-                        })),
-                        rueckmeldungen: allCandidates.map(c => ({
-                            personId: realToPseudo.get(c.name),
-                            verfuegbarkeit: c.verfuegbarkeit
-                        }))
-                    };
-
-                    const prompt = `Du bist ein gerechter Messdiener-Planer. Erstelle einen optimalen Festtagsplan aus den folgenden pseudonymisierten Rückmeldungen.
-STRENGE REGELN:
-1. Teile NIEMALS eine personId ein, die für einen Gottesdienst "nein" angegeben oder nicht geantwortet hat.
-2. Prioritäts-Reihenfolge beim Besetzen: Zuerst "ja", danach "evtl" (nur wenn sonst Plätze offen bleiben), und erst als allerletzte Reserve "reserve_ohne_antwort" (nur falls nach Ablauf der Deadline nicht genug Freiwillige vorhanden sind).
-3. FAIRNESS IST DAS WICHTIGSTE ZIEL: Möglichst ALLE personIds, die irgendwo "ja" gesagt haben, sollen mindestens einmal drankommen. Verteile die Gesamtzahl der Einsätze pro personId möglichst gleichmäßig.
-4. Berücksichtige Wunsch-Aufgaben der Teilnehmer sowie "benoetigtePersonen" pro Aufgabe: Einzelaufgaben (benoetigtePersonen: 1, z. B. Kreuz, Weihrauchfass, Schiffchen) dürfen maximal 1x vergeben werden; Mehrfach-Aufgaben (benoetigtePersonen: 2 oder mehr, z. B. Gabenbereitung, Flambeau, Kollekte) sollen entsprechend von mehreren Personen ausgeübt werden.
-5. Gib für jeden Gottesdienst exakt die gottesdienstId und eine Liste "einteilung" mit { "personId": "...", "aufgabe": "..." } zurück.
-
-DATEN:
-${JSON.stringify(inputData)}`;
-
-                    const body = {
-                        contents: [{ parts: [{ text: prompt }] }],
-                        generationConfig: {
-                            responseMimeType: "application/json",
-                            responseSchema: {
-                                type: "ARRAY",
-                                items: {
-                                    type: "OBJECT",
-                                    properties: {
-                                        gottesdienstId: { type: "STRING" },
-                                        einteilung: {
-                                            type: "ARRAY",
-                                            items: {
-                                                type: "OBJECT",
-                                                properties: {
-                                                    personId: { type: "STRING" },
-                                                    aufgabe: { type: "STRING" }
-                                                },
-                                                required: ["personId", "aufgabe"]
-                                            }
-                                        }
-                                    },
-                                    required: ["gottesdienstId", "einteilung"]
-                                }
-                            }
-                        }
-                    };
-
-                    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${vm.geminiModel}:generateContent?key=${vm.apiKey}`, {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify(body)
-                    });
-                    const json = await res.json();
-                    if (json.error) throw new Error(json.error.message);
-
-                    const rawText = json.candidates[0].content.parts[0].text.replace(/^```json/, '').replace(/^```/, '').replace(/```$/, '').trim();
-                    const parsedArr = JSON.parse(rawText);
-                    const newPlan = {};
-                    (draft.gottesdienste || []).forEach(gd => { newPlan[gd.id] = []; });
-                    parsedArr.forEach(item => {
-                        if (item.gottesdienstId && Array.isArray(item.einteilung)) {
-                            newPlan[item.gottesdienstId] = item.einteilung
-                                .map(e => ({
-                                    name: pseudoToReal.get(e.personId) || null,
-                                    aufgabe: e.aufgabe || "",
-                                    aufgefuellt: pseudoIsReserve.has(e.personId)
-                                }))
-                                .filter(e => Boolean(e.name));
-                        }
-                    });
-
-                    updateDraft(prev => ({ ...prev, plan: newPlan }));
-                    vm.showToast("Pseudonymisierter KI-Festtagsplan erstellt! Bitte prüfen und speichern.", "success");
-                } catch (e) {
-                    vm.showToast("KI-Anfrage fehlgeschlagen (" + e.message + "). Nutze fairen Lokal-Plan!", "error");
-                    generateFairPlanLocal();
-                } finally {
-                    setKiBusy(false);
-                }
-            };
-
             const updatePlanEntryTask = (gdId, miniName, newTask) => {
                 updateDraft(prev => {
                     const current = (prev.plan || {})[gdId] || [];
@@ -4660,6 +4509,90 @@ ${JSON.stringify(inputData)}`;
                         }
                     };
                 });
+            };
+
+            const toggleMiniForTask = (gdId, aufgabe, miniName) => {
+                const cleanName = (miniName || "").trim();
+                if (!cleanName) return;
+                const normTarget = normalizeMiniName(cleanName);
+                const hasResponded = respondedNamesSet.has(normTarget);
+                const currentNow = (draft?.plan || {})[gdId] || [];
+                const existingNow = currentNow.find(e => normalizeMiniName(e.name) === normTarget);
+                const movedFrom = (existingNow && (existingNow.aufgabe || "") !== aufgabe)
+                    ? (existingNow.aufgabe || "Allgemeiner Dienst")
+                    : null;
+
+                updateDraft(prev => {
+                    const current = (prev.plan || {})[gdId] || [];
+                    const existing = current.find(e => normalizeMiniName(e.name) === normTarget);
+
+                    // Schon bei genau dieser Aufgabe eingeteilt -> abwählen
+                    if (existing && (existing.aufgabe || "") === aufgabe) {
+                        return {
+                            ...prev,
+                            plan: {
+                                ...(prev.plan || {}),
+                                [gdId]: current.filter(e => normalizeMiniName(e.name) !== normTarget)
+                            }
+                        };
+                    }
+
+                    // Schon bei einer anderen Aufgabe im selben Gottesdienst -> sauber verschieben
+                    if (existing) {
+                        return {
+                            ...prev,
+                            plan: {
+                                ...(prev.plan || {}),
+                                [gdId]: current.map(e =>
+                                    normalizeMiniName(e.name) === normTarget
+                                        ? { ...e, aufgabe }
+                                        : e
+                                )
+                            }
+                        };
+                    }
+
+                    // Neu zuweisen
+                    return {
+                        ...prev,
+                        plan: {
+                            ...(prev.plan || {}),
+                            [gdId]: [
+                                ...current,
+                                { name: cleanName, aufgabe, aufgefuellt: !hasResponded }
+                            ]
+                        }
+                    };
+                });
+
+                if (movedFrom) {
+                    vm.showToast(`${cleanName} von „${movedFrom}“ zu „${aufgabe || "Allgemeiner Dienst"}“ verschoben.`, "info");
+                }
+            };
+
+            const handleManualAddToTask = (gd, aufgabe, inputKey) => {
+                const raw = (taskManualInputs[inputKey] || "").trim();
+                if (!raw) return;
+
+                // Offizielle Schreibweise aus Stammdaten bevorzugen, falls vorhanden
+                const officialName = vm.alleMinis.find(m => normalizeMiniName(m) === normalizeMiniName(raw)) || raw;
+                const normTarget = normalizeMiniName(officialName);
+                const current = (draft?.plan || {})[gd.id] || [];
+                const existing = current.find(e => normalizeMiniName(e.name) === normTarget);
+
+                if (existing && (existing.aufgabe || "") === aufgabe) {
+                    vm.showToast(`${officialName} ist bereits für diese Aufgabe eingeteilt.`, "info");
+                    return;
+                }
+
+                const ant = antworten.find(a => normalizeMiniName(a.name) === normTarget);
+                if (ant?.eintraege?.[gd.id]?.status === 'nein') {
+                    vm.showToast(`Hinweis: ${officialName} hat für „${gd.anlass}“ eigentlich abgesagt (Nein).`, "info");
+                }
+
+                toggleMiniForTask(gd.id, aufgabe, officialName);
+                setTaskManualInputs(prev => ({ ...prev, [inputKey]: "" }));
+                setOpenManualKey(null);
             };
 
             const exportFesttagsPDF = async () => {
@@ -4903,7 +4836,7 @@ ${JSON.stringify(inputData)}`;
                                         {[
                                             { id: 'editor', label: 'Gottesdienste & Link', icon: 'fa-sliders' },
                                             { id: 'auswertung', label: `Auswertung (${antworten.length})`, icon: 'fa-chart-bar', badge: currentUmfrageInbox.length },
-                                            { id: 'plan', label: 'Festtagsplan & KI', icon: 'fa-wand-magic-sparkles' },
+                                            { id: 'plan', label: 'Einteilung', icon: 'fa-list-check' },
                                             { id: 'export', label: 'PDF & Vormerkungen', icon: 'fa-file-export' }
                                         ].map(t => (
                                             <button
@@ -5478,45 +5411,74 @@ ${JSON.stringify(inputData)}`;
 
                                         {subTab === 'plan' && (
                                             <div className="space-y-6">
+                                                {/* Kopfzeile mit lokalem Vorschlag & Zurücksetzen */}
                                                 <div className="bg-white rounded-2xl border border-gray-200 p-5 md:p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
                                                     <div>
-                                                        <h2 className="text-lg font-black text-gray-900">Automatische &amp; faire Einteilung</h2>
-                                                        <p className="text-xs text-gray-500 mt-0.5">Der Lokal-Plan arbeitet 100 % im Browser; die KI-Option übermittelt ausschließlich pseudonymisierte IDs (ohne Klarnamen).</p>
+                                                        <h2 className="text-lg font-black text-gray-900">Einteilung nach Aufgaben</h2>
+                                                        <p className="text-xs text-gray-500 mt-0.5">
+                                                            Klicke pro Aufgabe einfach die gewünschten Namen an oder füge Personen manuell per Autocomplete hinzu. Optional kannst du dir vorab lokal einen fairen Vorschlag generieren lassen.
+                                                        </p>
                                                     </div>
                                                     <div className="flex flex-wrap gap-2 shrink-0">
                                                         <button
+                                                            type="button"
                                                             onClick={generateFairPlanLocal}
-                                                            disabled={kiBusy}
                                                             className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-4 py-2.5 rounded-xl text-sm shadow-sm transition flex items-center"
                                                         >
-                                                            <i className="fa-solid fa-scale-balanced mr-2"></i>Fairer Lokal-Plan
+                                                            <i className="fa-solid fa-scale-balanced mr-2"></i>Lokalen Vorschlag erstellen
                                                         </button>
-                                                        <button
-                                                            onClick={generatePlanWithKI}
-                                                            disabled={kiBusy}
-                                                            className="bg-gray-100 hover:bg-gray-200 disabled:opacity-50 text-gray-800 font-bold px-4 py-2.5 rounded-xl text-sm transition flex items-center"
-                                                        >
-                                                            {kiBusy ? <i className="fa-solid fa-circle-notch fa-spin mr-2"></i> : <i className="fa-solid fa-wand-magic-sparkles mr-2 text-indigo-600"></i>}
-                                                            {kiBusy ? "KI plant..." : "KI (pseudonymisiert)"}
-                                                        </button>
+                                                        {Object.values(draft.plan || {}).some(list => (list || []).length > 0) && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => vm.showConfirm(
+                                                                    "Einteilung leeren?",
+                                                                    "Möchtest du alle aktuellen Zuordnungen in diesem Entwurf zurücksetzen? (Erst mit „Speichern“ wird dies dauerhaft übernommen.)",
+                                                                    () => updateDraft(prev => ({ ...prev, plan: {} })),
+                                                                    "Leeren"
+                                                                )}
+                                                                className="bg-gray-100 hover:bg-red-50 text-gray-600 hover:text-red-600 font-bold px-3.5 py-2.5 rounded-xl text-sm transition flex items-center"
+                                                            >
+                                                                <i className="fa-solid fa-rotate-left mr-1.5"></i>Zurücksetzen
+                                                            </button>
+                                                        )}
                                                     </div>
                                                 </div>
 
-                                                {isDeadlinePassed(draft.deadline) && (
-                                                    <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-xs text-amber-900 flex items-start space-x-3">
-                                                        <i className="fa-solid fa-user-clock text-amber-600 text-base mt-0.5"></i>
-                                                        <div>
-                                                            <strong>Deadline abgelaufen ({formatDeadlineGerman(draft.deadline)}):</strong> Wenn sich für einen Gottesdienst nicht genug Freiwillige gemeldet haben, werden übrige Messdiener aus der Datenbank automatisch als Reserve herangezogen. Diese Auffüllungen sind hier im Planer <strong>farbig (gelb/orange)</strong> hervorgehoben – im fertigen PDF-Plan erscheinen sie ganz normal ohne Markierung.
+                                                {/* Hinweis bei noch offenen Briefkasten-Eingängen */}
+                                                {currentUmfrageInbox.length > 0 && (
+                                                    <div className="bg-indigo-50 border border-indigo-200 rounded-2xl p-4 text-xs text-indigo-900 flex flex-wrap items-center justify-between gap-3">
+                                                        <div className="flex items-center space-x-2.5">
+                                                            <i className="fa-solid fa-inbox text-indigo-600 text-base"></i>
+                                                            <span>
+                                                                Es liegen noch <strong>{currentUmfrageInbox.length} neue Rückmeldung(en)</strong> im Briefkasten. Übernimm diese zuerst unter „Auswertung“, damit sie hier angezeigt werden.
+                                                            </span>
                                                         </div>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setSubTab('auswertung')}
+                                                            className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-3 py-1.5 rounded-lg text-xs transition shrink-0"
+                                                        >
+                                                            Zur Auswertung
+                                                        </button>
                                                     </div>
                                                 )}
 
+                                                {/* Fairness-Übersicht: Einsätze pro Person */}
                                                 {sortedFairnessList.length > 0 && (
                                                     <div className="bg-white rounded-2xl border border-gray-200 p-4 shadow-sm">
-                                                        <div className="text-xs font-bold text-gray-400 uppercase mb-2.5">Fairness-Check (Einsätze pro Messdiener im Plan)</div>
-                                                        <div className="flex flex-wrap gap-2">
+                                                        <div className="text-xs font-bold text-gray-400 uppercase mb-2.5">
+                                                            Fairness-Check (bereits eingeteilte Dienste im gesamten Festtagsplan)
+                                                        </div>
+                                                        <div className="flex flex-wrap gap-1.5">
                                                             {sortedFairnessList.map(([mName, count]) => (
-                                                                <span key={mName} className={`text-xs font-bold px-3 py-1 rounded-full border ${count >= 3 ? 'bg-amber-50 border-amber-300 text-amber-800' : 'bg-indigo-50 border-indigo-200 text-indigo-800'}`}>
+                                                                <span
+                                                                    key={mName}
+                                                                    className={`text-xs font-bold px-2.5 py-1 rounded-full border ${
+                                                                        count >= 3
+                                                                            ? 'bg-amber-50 border-amber-300 text-amber-800'
+                                                                            : 'bg-indigo-50 border-indigo-200 text-indigo-800'
+                                                                    }`}
+                                                                >
                                                                     {mName}: {count}×
                                                                 </span>
                                                             ))}
@@ -5524,65 +5486,320 @@ ${JSON.stringify(inputData)}`;
                                                     </div>
                                                 )}
 
-                                                <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                                                {/* Gottesdienst-Kacheln mit Aufgaben und anklickbaren Meldungen */}
+                                                <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
                                                     {(draft.gottesdienste || []).map(gd => {
                                                         const assigned = (draft.plan || {})[gd.id] || [];
                                                         const need = parseInt(gd.bedarf, 10) || 4;
+                                                        const baseTasks = gd.aufgaben || [];
+                                                        const extraTasks = [...new Set(
+                                                            assigned
+                                                                .map(e => (e.aufgabe || "").trim())
+                                                                .filter(t => t && !baseTasks.includes(t))
+                                                        )];
+                                                        const hasEmptyTaskAssigned = assigned.some(e => !(e.aufgabe || "").trim());
+
+                                                        const taskRows = [
+                                                            ...baseTasks.map(t => ({ key: t, label: t, target: getTaskTargetCount(gd, t) })),
+                                                            ...extraTasks.map(t => ({ key: t, label: t, target: 1 })),
+                                                            ...((baseTasks.length === 0 || hasEmptyTaskAssigned)
+                                                                ? [{ key: "", label: "Allgemeiner Dienst", target: baseTasks.length === 0 ? need : 1 }]
+                                                                : [])
+                                                        ];
+
+                                                        // Personen, die für diesen Gottesdienst "Ja" oder "Evtl." angegeben haben, aber noch nicht eingeteilt sind
+                                                        const assignedNormSet = new Set(assigned.map(e => normalizeMiniName(e.name)));
+                                                        const otherAvailable = antworten
+                                                            .filter(a => {
+                                                                const st = a.eintraege?.[gd.id]?.status;
+                                                                return (st === 'ja' || st === 'evtl') && !assignedNormSet.has(normalizeMiniName(a.name));
+                                                            })
+                                                            .sort((a, b) => {
+                                                                const sa = a.eintraege?.[gd.id]?.status === 'ja' ? 0 : 1;
+                                                                const sb = b.eintraege?.[gd.id]?.status === 'ja' ? 0 : 1;
+                                                                if (sa !== sb) return sa - sb;
+                                                                return (planEinsatzZaehler[a.name] || 0) - (planEinsatzZaehler[b.name] || 0);
+                                                            });
+
                                                         return (
                                                             <div key={gd.id} className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm flex flex-col">
-                                                                <div className="flex items-start justify-between mb-3 pb-3 border-b border-gray-100">
+                                                                {/* Kachel-Header */}
+                                                                <div className="flex items-start justify-between gap-3 mb-4 pb-3 border-b border-gray-100">
                                                                     <div>
-                                                                        <div className="text-xs font-bold text-indigo-600">{gd.wochentag}{gd.datum ? `, ${gd.datum}` : ""} {gd.uhrzeit ? `• ${gd.uhrzeit} Uhr` : ""}</div>
+                                                                        <div className="text-xs font-bold text-indigo-600">
+                                                                            {gd.wochentag}{gd.datum ? `, ${gd.datum}` : ""} {gd.uhrzeit ? `• ${gd.uhrzeit} Uhr` : ""}
+                                                                        </div>
                                                                         <h3 className="text-lg font-black text-gray-900">{gd.anlass}</h3>
+                                                                        {gd.hinweis && <p className="text-[11px] text-gray-400 mt-0.5">{gd.hinweis}</p>}
                                                                     </div>
-                                                                    <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${assigned.length >= need ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}`}>
-                                                                        {assigned.length} / {need}
+                                                                    <span className={`text-xs font-bold px-2.5 py-1 rounded-full shrink-0 ${
+                                                                        assigned.length >= need
+                                                                            ? 'bg-emerald-100 text-emerald-700'
+                                                                            : 'bg-amber-100 text-amber-800'
+                                                                    }`}>
+                                                                        Gesamt: {assigned.length} / {need}
                                                                     </span>
                                                                 </div>
 
-                                                                <div className="space-y-2 mb-4 flex-1">
-                                                                    {assigned.length === 0 ? (
-                                                                        <p className="text-xs text-gray-400 italic py-3">Noch niemand eingeteilt.</p>
-                                                                    ) : (
-                                                                        assigned.map(entry => (
+                                                                {/* Aufgaben-Blöcke innerhalb der Kachel */}
+                                                                <div className="space-y-3 flex-1">
+                                                                    {taskRows.map(task => {
+                                                                        const assignedForTask = assigned.filter(e => (e.aufgabe || "") === task.key);
+                                                                        const isFull = assignedForTask.length >= task.target;
+                                                                        const inputKey = `${gd.id}__${task.key || '__allgemein'}`;
+                                                                        const isManualOpen = openManualKey === inputKey;
+
+                                                                        // Kandidaten, die sich für diese Aufgabe gemeldet haben (oder für den allgemeinen Dienst)
+                                                                        const volunteers = antworten
+                                                                            .filter(a => {
+                                                                                const ent = a.eintraege?.[gd.id];
+                                                                                if (!ent || (ent.status !== 'ja' && ent.status !== 'evtl')) return false;
+                                                                                if (task.key === "") return (ent.aufgaben || []).length === 0;
+                                                                                return (ent.aufgaben || []).includes(task.key);
+                                                                            })
+                                                                            .sort((a, b) => {
+                                                                                const sa = a.eintraege?.[gd.id]?.status === 'ja' ? 0 : 1;
+                                                                                const sb = b.eintraege?.[gd.id]?.status === 'ja' ? 0 : 1;
+                                                                                if (sa !== sb) return sa - sb;
+                                                                                const ca = planEinsatzZaehler[a.name] || 0;
+                                                                                const cb = planEinsatzZaehler[b.name] || 0;
+                                                                                if (ca !== cb) return ca - cb;
+                                                                                return a.name.localeCompare(b.name, 'de');
+                                                                            });
+
+                                                                        // Bereits eingeteilte Personen ergänzen, die sich nicht explizit für diese Aufgabe gemeldet hatten
+                                                                        const volunteerNormSet = new Set(volunteers.map(v => normalizeMiniName(v.name)));
+                                                                        const extraAssigned = assignedForTask.filter(e => !volunteerNormSet.has(normalizeMiniName(e.name)));
+
+                                                                        const chipList = [
+                                                                            ...extraAssigned.map(e => ({
+                                                                                name: e.name,
+                                                                                status: antworten.find(a => normalizeMiniName(a.name) === normalizeMiniName(e.name))?.eintraege?.[gd.id]?.status || 'manuell',
+                                                                                aufgefuellt: Boolean(e.aufgefuellt),
+                                                                                isSelected: true,
+                                                                                otherTaskInGd: null
+                                                                            })),
+                                                                            ...volunteers.map(v => {
+                                                                                const matchInGd = assigned.find(e => normalizeMiniName(e.name) === normalizeMiniName(v.name));
+                                                                                return {
+                                                                                    name: v.name,
+                                                                                    status: v.eintraege?.[gd.id]?.status || 'ja',
+                                                                                    aufgefuellt: Boolean(matchInGd?.aufgefuellt),
+                                                                                    isSelected: Boolean(matchInGd && (matchInGd.aufgabe || "") === task.key),
+                                                                                    otherTaskInGd: matchInGd && (matchInGd.aufgabe || "") !== task.key
+                                                                                        ? (matchInGd.aufgabe || "Allgemeiner Dienst")
+                                                                                        : null
+                                                                                };
+                                                                            })
+                                                                        ];
+
+                                                                        return (
                                                                             <div
-                                                                                key={entry.name}
-                                                                                className={`flex items-center gap-2 p-2.5 rounded-xl border ${entry.aufgefuellt ? 'bg-amber-50 border-amber-300' : 'bg-gray-50 border-gray-100'}`}
+                                                                                key={inputKey}
+                                                                                className={`rounded-xl border p-3 transition ${
+                                                                                    isFull ? 'bg-emerald-50/40 border-emerald-200' : 'bg-gray-50/70 border-gray-200'
+                                                                                }`}
                                                                             >
-                                                                                <div className="w-36 min-w-0">
-                                                                                    <div className={`font-bold text-sm truncate ${entry.aufgefuellt ? 'text-amber-950' : 'text-gray-800'}`}>{entry.name}</div>
-                                                                                    {entry.aufgefuellt && (
-                                                                                        <span className="inline-block text-[10px] font-bold bg-amber-200/80 text-amber-900 px-1.5 py-0.2 rounded">Ohne Rückmeldung</span>
-                                                                                    )}
+                                                                                <div className="flex items-center justify-between gap-2 mb-2">
+                                                                                    <div className="flex items-center space-x-2 min-w-0">
+                                                                                        <span className="font-bold text-sm text-gray-900 truncate">{task.label}</span>
+                                                                                        <span className={`text-[11px] font-black px-2 py-0.5 rounded-full shrink-0 ${
+                                                                                            isFull ? 'bg-emerald-600 text-white' : 'bg-white border border-gray-300 text-gray-600'
+                                                                                        }`}>
+                                                                                            {assignedForTask.length} / {task.target}
+                                                                                        </span>
+                                                                                    </div>
+                                                                                    <button
+                                                                                        type="button"
+                                                                                        onClick={() => setOpenManualKey(isManualOpen ? null : inputKey)}
+                                                                                        className="text-[11px] font-bold text-indigo-600 hover:text-indigo-800 px-2 py-1 rounded-lg hover:bg-indigo-50 transition shrink-0"
+                                                                                    >
+                                                                                        <i className={`fa-solid ${isManualOpen ? 'fa-xmark' : 'fa-user-plus'} mr-1`}></i>
+                                                                                        {isManualOpen ? "Schließen" : "Manuell"}
+                                                                                    </button>
                                                                                 </div>
-                                                                                <input
-                                                                                    type="text"
-                                                                                    list={`tasks-${gd.id}`}
-                                                                                    value={entry.aufgabe || ""}
-                                                                                    onChange={e => updatePlanEntryTask(gd.id, entry.name, e.target.value)}
-                                                                                    placeholder="Aufgabe..."
-                                                                                    className="flex-1 bg-white border border-gray-200 rounded-lg px-2.5 py-1 text-xs font-medium focus:border-indigo-500"
-                                                                                />
-                                                                                <button onClick={() => removeMiniFromPlan(gd.id, entry.name)} className="text-red-400 hover:text-red-600 p-1">
-                                                                                    <i className="fa-solid fa-xmark"></i>
-                                                                                </button>
+
+                                                                                {/* Anklickbare Namens-Chips */}
+                                                                                {chipList.length === 0 ? (
+                                                                                    <p className="text-xs text-gray-400 italic">Keine Meldungen für diese Aufgabe.</p>
+                                                                                ) : (
+                                                                                    <div className="flex flex-wrap gap-1.5">
+                                                                                        {chipList.map(chip => {
+                                                                                            const totalCount = planEinsatzZaehler[chip.name] || 0;
+                                                                                            let btnStyle = 'bg-white border-gray-200 text-gray-700 hover:border-indigo-400 hover:bg-indigo-50/40';
+                                                                                            if (chip.isSelected && chip.aufgefuellt) {
+                                                                                                btnStyle = 'bg-amber-500 border-amber-600 text-white shadow-sm';
+                                                                                            } else if (chip.isSelected) {
+                                                                                                btnStyle = 'bg-indigo-600 border-indigo-600 text-white shadow-sm';
+                                                                                            } else if (chip.otherTaskInGd) {
+                                                                                                btnStyle = 'bg-gray-100 border-gray-200 text-gray-400 hover:border-indigo-300 hover:text-gray-700';
+                                                                                            } else if (chip.status === 'evtl') {
+                                                                                                btnStyle = 'bg-amber-50/70 border-amber-200 text-amber-900 hover:border-amber-400';
+                                                                                            }
+
+                                                                                            return (
+                                                                                                <button
+                                                                                                    key={chip.name}
+                                                                                                    type="button"
+                                                                                                    onClick={() => toggleMiniForTask(gd.id, task.key, chip.name)}
+                                                                                                    title={
+                                                                                                        chip.isSelected
+                                                                                                            ? "Klicken zum Abwählen"
+                                                                                                            : chip.otherTaskInGd
+                                                                                                            ? `Bereits eingeteilt bei „${chip.otherTaskInGd}“ – Klick verschiebt hierher`
+                                                                                                            : "Klicken zum Einteilen"
+                                                                                                    }
+                                                                                                    className={`px-2.5 py-1.5 rounded-lg border text-xs font-bold transition flex items-center space-x-1.5 ${btnStyle}`}
+                                                                                                >
+                                                                                                    <i className={`fa-solid text-[10px] ${
+                                                                                                        chip.isSelected ? 'fa-check' : 'fa-plus opacity-45'
+                                                                                                    }`}></i>
+                                                                                                    <span>{chip.name}</span>
+                                                                                                    {chip.status === 'evtl' && !chip.isSelected && (
+                                                                                                        <span className="text-[10px] bg-amber-200/80 text-amber-900 px-1 rounded">Evtl.</span>
+                                                                                                    )}
+                                                                                                    {chip.aufgefuellt && chip.isSelected && (
+                                                                                                        <span className="text-[10px] bg-black/20 text-white px-1 rounded">Ohne Rückm.</span>
+                                                                                                    )}
+                                                                                                    {chip.otherTaskInGd && (
+                                                                                                        <span className="text-[10px] opacity-80">({chip.otherTaskInGd})</span>
+                                                                                                    )}
+                                                                                                    <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${
+                                                                                                        chip.isSelected ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-500'
+                                                                                                    }`}>
+                                                                                                        {totalCount}×
+                                                                                                    </span>
+                                                                                                </button>
+                                                                                            );
+                                                                                        })}
+                                                                                    </div>
+                                                                                )}
+
+                                                                                {/* Inline-Autocomplete zum manuellen Hinzufügen */}
+                                                                                {isManualOpen && (
+                                                                                    <div className="mt-2.5 pt-2.5 border-t border-gray-200 flex items-center space-x-2">
+                                                                                        <AutocompleteField
+                                                                                            value={taskManualInputs[inputKey] || ""}
+                                                                                            onChange={val => setTaskManualInputs(prev => ({ ...prev, [inputKey]: val }))}
+                                                                                            suggestions={vm.alleMinis.filter(m => !assignedForTask.some(e => normalizeMiniName(e.name) === normalizeMiniName(m)))}
+                                                                                            placeholder="Messdiener suchen..."
+                                                                                            className="w-full bg-white border border-gray-300 rounded-lg px-3 py-1.5 text-xs focus:border-indigo-500"
+                                                                                        />
+                                                                                        <button
+                                                                                            type="button"
+                                                                                            onClick={() => handleManualAddToTask(gd, task.key, inputKey)}
+                                                                                            disabled={!(taskManualInputs[inputKey] || "").trim()}
+                                                                                            className="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white font-bold px-3 py-1.5 rounded-lg text-xs shrink-0 transition"
+                                                                                        >
+                                                                                            Hinzufügen
+                                                                                        </button>
+                                                                                    </div>
+                                                                                )}
                                                                             </div>
-                                                                        ))
-                                                                    )}
-                                                                    <datalist id={`tasks-${gd.id}`}>
-                                                                        {(gd.aufgaben || []).map(a => <option key={a} value={a} />)}
-                                                                    </datalist>
+                                                                        );
+                                                                    })}
                                                                 </div>
 
-                                                                <button
-                                                                    onClick={() => { setAddMiniModalGd(gd); setCustomMiniName(""); }}
-                                                                    className="w-full py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs rounded-xl transition"
-                                                                >
-                                                                    <i className="fa-solid fa-user-plus mr-1.5"></i>Messdiener hinzufügen
-                                                                </button>
+                                                                {/* Weitere verfügbare Personen für diesen Gottesdienst (ohne Einteilung) */}
+                                                                {otherAvailable.length > 0 && (
+                                                                    <div className="mt-4 pt-3 border-t border-gray-100">
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() => setShowOtherAvailableGd(prev => ({ ...prev, [gd.id]: !prev[gd.id] }))}
+                                                                            className="w-full flex items-center justify-between text-xs font-bold text-gray-500 hover:text-indigo-600 transition"
+                                                                        >
+                                                                            <span>
+                                                                                <i className="fa-solid fa-users mr-1.5"></i>
+                                                                                Weitere verfügbare Personen für diesen Gottesdienst ({otherAvailable.length})
+                                                                            </span>
+                                                                            <i className={`fa-solid ${showOtherAvailableGd[gd.id] ? 'fa-chevron-up' : 'fa-chevron-down'}`}></i>
+                                                                        </button>
+                                                                        {showOtherAvailableGd[gd.id] && (
+                                                                            <div className="mt-2 flex flex-wrap gap-1.5">
+                                                                                {otherAvailable.map(a => {
+                                                                                    const ent = a.eintraege?.[gd.id];
+                                                                                    const wuensche = ent?.aufgaben || [];
+                                                                                    return (
+                                                                                        <span
+                                                                                            key={a.name}
+                                                                                            className={`text-[11px] font-semibold px-2.5 py-1 rounded-lg border ${
+                                                                                                ent?.status === 'evtl'
+                                                                                                    ? 'bg-amber-50 border-amber-200 text-amber-800'
+                                                                                                    : 'bg-gray-50 border-gray-200 text-gray-700'
+                                                                                            }`}
+                                                                                        >
+                                                                                            {a.name} ({planEinsatzZaehler[a.name] || 0}×)
+                                                                                            {ent?.status === 'evtl' ? ' • Evtl.' : ''}
+                                                                                            {wuensche.length > 0 ? ` • Wunsch: ${wuensche.join(', ')}` : ' • kein Aufgabenwunsch'}
+                                                                                        </span>
+                                                                                    );
+                                                                                })}
+                                                                            </div>
+                                                                        )}
+                                                                    </div>
+                                                                )}
                                                             </div>
                                                         );
                                                     })}
+                                                </div>
+
+                                                {/* Feld: Alle Personen, die nicht geantwortet haben */}
+                                                <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
+                                                    <div className="flex items-center justify-between gap-3">
+                                                        <div className="flex items-center space-x-2.5">
+                                                            <div className="w-8 h-8 rounded-xl bg-gray-100 text-gray-600 flex items-center justify-center text-sm shrink-0">
+                                                                <i className="fa-solid fa-user-clock"></i>
+                                                            </div>
+                                                            <div>
+                                                                <h3 className="font-bold text-gray-900 text-sm">
+                                                                    Noch nicht geantwortet ({fehlendeMinis.length})
+                                                                </h3>
+                                                                <p className="text-[11px] text-gray-400">
+                                                                    Messdiener aus den Stammdaten, von denen für diese Umfrage noch keine Rückmeldung vorliegt.
+                                                                </p>
+                                                            </div>
+                                                        </div>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setShowFehlendeBox(prev => !prev)}
+                                                            className="text-xs font-bold text-indigo-600 hover:underline shrink-0"
+                                                        >
+                                                            {showFehlendeBox ? "Einklappen" : "Anzeigen"}
+                                                        </button>
+                                                    </div>
+
+                                                    {showFehlendeBox && (
+                                                        <div className="mt-4 pt-3 border-t border-gray-100">
+                                                            {fehlendeMinis.length === 0 ? (
+                                                                <p className="text-xs text-emerald-600 font-bold">
+                                                                    <i className="fa-solid fa-circle-check mr-1.5"></i>Alle Messdiener haben bereits geantwortet!
+                                                                </p>
+                                                            ) : (
+                                                                <div className="flex flex-wrap gap-1.5">
+                                                                    {fehlendeMinis.map(m => {
+                                                                        const assignedCount = planEinsatzZaehler[m] || 0;
+                                                                        return (
+                                                                            <span
+                                                                                key={m}
+                                                                                className={`text-xs font-semibold px-2.5 py-1 rounded-lg border ${
+                                                                                    assignedCount > 0
+                                                                                        ? 'bg-amber-50 border-amber-300 text-amber-900'
+                                                                                        : 'bg-gray-50 border-gray-200 text-gray-700'
+                                                                                }`}
+                                                                            >
+                                                                                {m}
+                                                                                {assignedCount > 0 && (
+                                                                                    <span className="ml-1.5 text-[10px] font-black bg-amber-200 text-amber-900 px-1.5 py-0.5 rounded-full">
+                                                                                        {assignedCount}× eingeteilt
+                                                                                    </span>
+                                                                                )}
+                                                                            </span>
+                                                                        );
+                                                                    })}
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    )}
                                                 </div>
                                             </div>
                                         )}
@@ -5675,74 +5892,6 @@ ${JSON.stringify(inputData)}`;
                                         <div className="font-bold text-gray-900">Eigene Vorlage</div>
                                         <div className="text-xs text-gray-500 mt-0.5">Leer starten &amp; frei gestalten</div>
                                     </button>
-                                </div>
-                            </div>
-                        </div>
-                    )}
-
-                    {addMiniModalGd && draft && (
-                        <div className="fixed inset-0 z-[150] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-                            <div className="bg-white rounded-3xl p-6 max-w-md w-full shadow-2xl max-h-[85vh] flex flex-col">
-                                <div className="flex justify-between items-center mb-3">
-                                    <div>
-                                        <h3 className="text-lg font-black text-gray-900">Messdiener hinzufügen</h3>
-                                        <p className="text-xs text-indigo-600 font-bold">{addMiniModalGd.anlass}</p>
-                                    </div>
-                                    <button onClick={() => setAddMiniModalGd(null)} className="text-gray-400 hover:text-gray-700"><i className="fa-solid fa-xmark text-xl"></i></button>
-                                </div>
-
-                                <div className="overflow-y-auto flex-1 space-y-4 pr-1 my-2">
-                                    {['ja', 'evtl'].map(st => {
-                                        const assignedNames = ((draft.plan || {})[addMiniModalGd.id] || []).map(e => e.name);
-                                        const cands = antworten.filter(a => a.eintraege?.[addMiniModalGd.id]?.status === st && !assignedNames.includes(a.name));
-                                        if (cands.length === 0) return null;
-                                        return (
-                                            <div key={st}>
-                                                <div className={`text-xs font-bold uppercase mb-2 ${st === 'ja' ? 'text-emerald-600' : 'text-amber-600'}`}>
-                                                    {st === 'ja' ? 'Verfügbar (Ja)' : 'Reserve (Wenn nötig)'}
-                                                </div>
-                                                <div className="space-y-1.5">
-                                                    {cands.map(c => {
-                                                        const wuensche = c.eintraege?.[addMiniModalGd.id]?.aufgaben || [];
-                                                        return (
-                                                            <button
-                                                                key={c.name}
-                                                                onClick={() => { addMiniToPlan(addMiniModalGd.id, c.name, wuensche[0] || "", false); setAddMiniModalGd(null); }}
-                                                                className="w-full p-3 rounded-xl border border-gray-200 hover:border-indigo-400 hover:bg-indigo-50/40 text-left flex items-center justify-between transition"
-                                                            >
-                                                                <div>
-                                                                    <div className="font-bold text-sm text-gray-900">{c.name}</div>
-                                                                    {wuensche.length > 0 && <div className="text-[11px] text-gray-500">Wunsch: {wuensche.join(', ')}</div>}
-                                                                </div>
-                                                                <span className="text-xs font-bold bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full">
-                                                                    bisher {planEinsatzZaehler[c.name] || 0}×
-                                                                </span>
-                                                            </button>
-                                                        );
-                                                    })}
-                                                </div>
-                                            </div>
-                                        );
-                                    })}
-
-                                    <div className="pt-3 border-t border-gray-100">
-                                        <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Andere Person (alle Messdiener)</label>
-                                        <div className="flex space-x-2">
-                                            <AutocompleteField value={customMiniName} onChange={setCustomMiniName} suggestions={vm.alleMinis} placeholder="Name suchen..." />
-                                            <button
-                                                onClick={() => {
-                                                    if (customMiniName.trim()) {
-                                                        const hasResponded = respondedNamesSet.has(normalizeMiniName(customMiniName));
-                                                        addMiniToPlan(addMiniModalGd.id, customMiniName.trim(), "", !hasResponded && isDeadlinePassed(draft.deadline));
-                                                        setAddMiniModalGd(null);
-                                                    }
-                                                }}
-                                                className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-4 rounded-lg text-sm"
-                                            >
-                                                +
-                                            </button>
-                                        </div>
-                                    </div>
                                 </div>
                             </div>
                         </div>
